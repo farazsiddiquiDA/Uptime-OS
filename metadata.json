@@ -1,0 +1,6 @@
+{
+  "name": "UptimeOS",
+  "description": "Find Parts. Restart Production. AI-powered emergency industrial spare-parts discovery and procurement platform.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

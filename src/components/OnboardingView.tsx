@@ -1,0 +1,481 @@
+import { useState } from 'react';
+import { Building2, Factory } from 'lucide-react';
+import type { Category } from '../types/uptime';
+
+interface OnboardingViewProps {
+  userEmail: string;
+  userDisplayName: string;
+  categories: Category[];
+  onSaveBuyer: (data: {
+    companyName: string;
+    plantLocation: string;
+    city: string;
+    latitude: number;
+    longitude: number;
+    contactPerson: string;
+    hourlyDowntimeCostInr: number;
+  }) => Promise<void>;
+  onSaveSupplier: (data: {
+    businessName: string;
+    businessType: string;
+    address: string;
+    city: string;
+    latitude: number;
+    longitude: number;
+    generalPartsText: string;
+    categoryIds: number[];
+    notifyInApp: boolean;
+    notifyHighUrgencyOnly: boolean;
+    maxAlertRadiusKm: number;
+  }) => Promise<void>;
+}
+
+const HUB_PRESETS = [
+  { label: 'Pimpri-Chinchwad MIDC, Pune', city: 'Pune', lat: 18.6298, lng: 73.7997 },
+  { label: 'Chakan Industrial Area, Pune', city: 'Pune', lat: 18.7606, lng: 73.8636 },
+  { label: 'Peenya Industrial Area, Bengaluru', city: 'Bengaluru', lat: 13.0285, lng: 77.5197 },
+  { label: 'Sriperumbudur Industrial Corridor, Chennai', city: 'Chennai', lat: 12.9675, lng: 79.9419 },
+];
+
+export function OnboardingView({
+  userEmail,
+  userDisplayName,
+  categories,
+  onSaveBuyer,
+  onSaveSupplier,
+}: OnboardingViewProps) {
+  const [roleChoice, setRoleChoice] = useState<'buyer' | 'supplier'>('buyer');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  // Buyer form state
+  const [companyName, setCompanyName] = useState('');
+  const [plantLocation, setPlantLocation] = useState('');
+  const [buyerCity, setBuyerCity] = useState('Pune');
+  const [buyerLat, setBuyerLat] = useState('18.6298');
+  const [buyerLng, setBuyerLng] = useState('73.7997');
+  const [contactPerson, setContactPerson] = useState(userDisplayName || '');
+  const [hourlyDowntimeCost, setHourlyDowntimeCost] = useState('25000');
+
+  // Supplier form state
+  const [businessName, setBusinessName] = useState('');
+  const [businessType, setBusinessType] = useState('Distributor');
+  const [address, setAddress] = useState('');
+  const [supplierCity, setSupplierCity] = useState('Pune');
+  const [supplierLat, setSupplierLat] = useState('18.6450');
+  const [supplierLng, setSupplierLng] = useState('73.8280');
+  const [selectedCatIds, setSelectedCatIds] = useState<number[]>(
+    categories.length > 0 ? [categories[0].id] : [],
+  );
+  const [generalPartsText, setGeneralPartsText] = useState('');
+  const [notifyInApp, setNotifyInApp] = useState(true);
+  const [notifyHighUrgencyOnly, setNotifyHighUrgencyOnly] = useState(false);
+  const [maxAlertRadiusKm, setMaxAlertRadiusKm] = useState('30');
+
+  const toggleCategory = (id: number) => {
+    setSelectedCatIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
+    );
+  };
+
+  const handleBuyerSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setSaving(true);
+    try {
+      await onSaveBuyer({
+        companyName,
+        plantLocation,
+        city: buyerCity,
+        latitude: Number(buyerLat),
+        longitude: Number(buyerLng),
+        contactPerson,
+        hourlyDowntimeCostInr: Number(hourlyDowntimeCost) || 25000,
+      });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to save buyer profile');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleSupplierSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    if (selectedCatIds.length === 0) {
+      setError('Select at least one spare-part category.');
+      return;
+    }
+    setSaving(true);
+    try {
+      await onSaveSupplier({
+        businessName,
+        businessType,
+        address,
+        city: supplierCity,
+        latitude: Number(supplierLat),
+        longitude: Number(supplierLng),
+        generalPartsText,
+        categoryIds: selectedCatIds,
+        notifyInApp,
+        notifyHighUrgencyOnly,
+        maxAlertRadiusKm: Number(maxAlertRadiusKm) || 30,
+      });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to save supplier profile');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="mx-auto max-w-3xl px-6 py-10">
+      <div className="rounded-xl border border-slate-200 bg-white p-6 sm:p-8">
+        <p className="text-xs font-medium text-slate-500">Account Setup · {userEmail}</p>
+        <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-900">
+          Choose your operational role
+        </h1>
+        <p className="mt-1 text-sm text-slate-600">
+          Set up a factory Buyer profile to source emergency spare parts, or a Supplier profile to receive targeted local requests without uploading full inventory.
+        </p>
+
+        <div className="mt-6 grid grid-cols-2 gap-3 rounded-lg bg-slate-100 p-1">
+          <button
+            type="button"
+            onClick={() => setRoleChoice('buyer')}
+            className={`flex items-center justify-center gap-2 rounded-md px-4 py-2.5 text-sm font-semibold transition-colors ${
+              roleChoice === 'buyer'
+                ? 'bg-white text-slate-900 shadow-sm'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            <Factory className="h-4 w-4" />
+            Factory Buyer
+          </button>
+          <button
+            type="button"
+            onClick={() => setRoleChoice('supplier')}
+            className={`flex items-center justify-center gap-2 rounded-md px-4 py-2.5 text-sm font-semibold transition-colors ${
+              roleChoice === 'supplier'
+                ? 'bg-white text-slate-900 shadow-sm'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            <Building2 className="h-4 w-4" />
+            Spare-Parts Supplier
+          </button>
+        </div>
+
+        {error && (
+          <div className="mt-4 rounded-lg border border-red-200 bg-red-50 px-4 py-2.5 text-xs text-red-700">
+            {error}
+          </div>
+        )}
+
+        {roleChoice === 'buyer' ? (
+          <form onSubmit={handleBuyerSubmit} className="mt-6 space-y-4">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700">
+                  Company / Factory Name *
+                </label>
+                <input
+                  required
+                  value={companyName}
+                  onChange={(e) => setCompanyName(e.target.value)}
+                  placeholder="e.g. Bharat Precision Pvt Ltd"
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700">
+                  Contact Person *
+                </label>
+                <input
+                  required
+                  value={contactPerson}
+                  onChange={(e) => setContactPerson(e.target.value)}
+                  placeholder="Maintenance Lead Name"
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700">
+                Plant Address / Gate *
+              </label>
+              <input
+                required
+                value={plantLocation}
+                onChange={(e) => setPlantLocation(e.target.value)}
+                placeholder="Plot / Sector / Industrial Estate"
+                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700">
+                Quick Industrial Zone Coordinates
+              </label>
+              <div className="mt-1.5 flex flex-wrap gap-2">
+                {HUB_PRESETS.map((p) => (
+                  <button
+                    key={p.label}
+                    type="button"
+                    onClick={() => {
+                      setBuyerCity(p.city);
+                      setBuyerLat(String(p.lat));
+                      setBuyerLng(String(p.lng));
+                    }}
+                    className="rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs text-slate-700 hover:bg-slate-100"
+                  >
+                    {p.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-3">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700">City *</label>
+                <input
+                  required
+                  value={buyerCity}
+                  onChange={(e) => setBuyerCity(e.target.value)}
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700">Latitude *</label>
+                <input
+                  required
+                  type="number"
+                  step="any"
+                  value={buyerLat}
+                  onChange={(e) => setBuyerLat(e.target.value)}
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700">Longitude *</label>
+                <input
+                  required
+                  type="number"
+                  step="any"
+                  value={buyerLng}
+                  onChange={(e) => setBuyerLng(e.target.value)}
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700">
+                Default Estimated Hourly Downtime Loss (INR/hr, optional)
+              </label>
+              <input
+                type="number"
+                value={hourlyDowntimeCost}
+                onChange={(e) => setHourlyDowntimeCost(e.target.value)}
+                className="mt-1 w-full max-w-xs rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm"
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={saving}
+              className="rounded-lg bg-sky-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-sky-800 disabled:opacity-50"
+            >
+              {saving ? 'Saving Profile...' : 'Complete Buyer Registration'}
+            </button>
+          </form>
+        ) : (
+          <form onSubmit={handleSupplierSubmit} className="mt-6 space-y-4">
+            <div className="rounded-lg border border-sky-200 bg-sky-50 px-4 py-3 text-xs text-sky-900">
+              Suppliers never upload complete inventory or expose private stock counts. Specify only your categories and general parts handled.
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700">
+                  Business Name *
+                </label>
+                <input
+                  required
+                  value={businessName}
+                  onChange={(e) => setBusinessName(e.target.value)}
+                  placeholder="e.g. Pimpri Industrial Bearings"
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700">
+                  Business Type *
+                </label>
+                <select
+                  value={businessType}
+                  onChange={(e) => setBusinessType(e.target.value)}
+                  className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                >
+                  <option value="Dealer">Dealer</option>
+                  <option value="Distributor">Authorized Distributor</option>
+                  <option value="Repair Shop">Industrial Repair Shop</option>
+                  <option value="Factory Surplus">Factory Surplus Desk</option>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700">
+                Pickup Counter / Shop Address *
+              </label>
+              <input
+                required
+                value={address}
+                onChange={(e) => setAddress(e.target.value)}
+                placeholder="Shop #, Market / MIDC Sector"
+                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700">
+                Quick Industrial Zone Coordinates
+              </label>
+              <div className="mt-1.5 flex flex-wrap gap-2">
+                {HUB_PRESETS.map((p) => (
+                  <button
+                    key={p.label}
+                    type="button"
+                    onClick={() => {
+                      setSupplierCity(p.city);
+                      setSupplierLat(String(p.lat));
+                      setSupplierLng(String(p.lng));
+                    }}
+                    className="rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs text-slate-700 hover:bg-slate-100"
+                  >
+                    {p.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-3">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700">City *</label>
+                <input
+                  required
+                  value={supplierCity}
+                  onChange={(e) => setSupplierCity(e.target.value)}
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700">Latitude *</label>
+                <input
+                  required
+                  type="number"
+                  step="any"
+                  value={supplierLat}
+                  onChange={(e) => setSupplierLat(e.target.value)}
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700">Longitude *</label>
+                <input
+                  required
+                  type="number"
+                  step="any"
+                  value={supplierLng}
+                  onChange={(e) => setSupplierLng(e.target.value)}
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700">
+                Product Categories Supplied *
+              </label>
+              <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                {categories.map((cat) => (
+                  <label
+                    key={cat.id}
+                    className="flex cursor-pointer items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-xs font-medium text-slate-800 hover:bg-slate-50"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={selectedCatIds.includes(cat.id)}
+                      onChange={() => toggleCategory(cat.id)}
+                      className="h-4 w-4 accent-sky-700"
+                    />
+                    <span>{cat.name}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700">
+                General Brands & Part Families Handled
+              </label>
+              <textarea
+                rows={2}
+                value={generalPartsText}
+                onChange={(e) => setGeneralPartsText(e.target.value)}
+                placeholder="e.g. SKF, FAG, NTN ball bearings (6200–6310 series), Schneider contactors, Festo solenoid valves..."
+                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              />
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700">
+                  Max Alert Radius (km)
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  max={200}
+                  value={maxAlertRadiusKm}
+                  onChange={(e) => setMaxAlertRadiusKm(e.target.value)}
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm"
+                />
+              </div>
+              <div className="flex flex-col justify-end gap-2 text-xs text-slate-700">
+                <label className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={notifyInApp}
+                    onChange={(e) => setNotifyInApp(e.target.checked)}
+                    className="h-4 w-4 accent-sky-700"
+                  />
+                  Receive targeted emergency requests
+                </label>
+                <label className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={notifyHighUrgencyOnly}
+                    onChange={(e) => setNotifyHighUrgencyOnly(e.target.checked)}
+                    className="h-4 w-4 accent-sky-700"
+                  />
+                  High-urgency requests only (≤ 45 min deadline)
+                </label>
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              disabled={saving}
+              className="rounded-lg bg-sky-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-sky-800 disabled:opacity-50"
+            >
+              {saving ? 'Saving Profile...' : 'Complete Supplier Registration'}
+            </button>
+          </form>
+        )}
+      </div>
+    </div>
+  );
+}
