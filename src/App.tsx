@@ -27,8 +27,11 @@ import { OnboardingView } from './components/OnboardingView';
 import { BuyerDashboard } from './components/BuyerDashboard';
 import { SupplierDashboard } from './components/SupplierDashboard';
 import { AdminDashboard } from './components/AdminDashboard';
+import { LanguageToggle } from './components/LanguageToggle';
+import { useLanguage } from './lib/i18nContext';
 
 export default function App() {
+  const { t, tStatus } = useLanguage();
   const [firebaseUser, setFirebaseUser] = useState<FirebaseUser | null>(null);
   const [authReady, setAuthReady] = useState(false);
   const [signingIn, setSigningIn] = useState(false);
@@ -750,35 +753,37 @@ export default function App() {
     return (
       <div className="min-h-screen bg-slate-50">
         {/* Clearly labelled Demo Banner + Workspace Header */}
-        <div className="border-b border-amber-300 bg-amber-50 px-6 py-2 text-xs text-amber-950">
+        <div className="border-b border-amber-300 bg-amber-50 px-4 py-2 text-xs text-amber-950 sm:px-6">
           <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3">
             <span>
-              <strong>Demo Sandbox (Sample Data):</strong> Actions run locally in preview. Sign in with Google for live Cloud SQL PostgreSQL persistence & Gemini Vision ParchiScan.
+              <strong>{t('app.demoLabel')}</strong> {t('app.demoBody')}
             </span>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 shrink-0">
               <button
                 type="button"
                 onClick={handleGoogleSignIn}
-                className="rounded bg-slate-900 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-slate-800"
+                className="rounded bg-slate-900 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-slate-800 whitespace-nowrap shrink-0"
               >
-                Sign In with Google
+                {t('common.signInGoogle')}
               </button>
               <button
                 type="button"
                 onClick={() => setDemoState(null)}
-                className="rounded border border-amber-400 bg-white px-2.5 py-1 text-[11px] font-semibold text-amber-950 hover:bg-amber-100"
+                className="rounded border border-amber-400 bg-white px-2.5 py-1 text-[11px] font-semibold text-amber-950 hover:bg-amber-100 whitespace-nowrap shrink-0"
               >
-                Exit Demo
+                {t('app.exitDemo')}
               </button>
             </div>
           </div>
         </div>
 
         <header className="border-b border-slate-200 bg-white">
-          <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-6 py-3.5">
-            <span className="text-lg font-bold tracking-tight text-slate-900">UptimeOS</span>
+          <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2.5 px-4 py-3 sm:gap-3 sm:px-6 sm:py-3.5">
+            <span className="order-1 text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0 sm:order-none">
+              UptimeOS
+            </span>
 
-            <div className="flex items-center gap-1 rounded-lg bg-slate-100 p-1">
+            <div className="order-3 flex w-full items-center justify-between gap-1 rounded-lg bg-slate-100 p-1 sm:order-none sm:w-auto sm:justify-start">
               {(['buyer', 'supplier', 'admin'] as const).map((r) => (
                 <button
                   key={r}
@@ -786,24 +791,34 @@ export default function App() {
                   onClick={() =>
                     setDemoState((prev) => (prev ? { ...prev, activeRole: r } : prev))
                   }
-                  className={`rounded-md px-3 py-1.5 text-xs font-semibold capitalize transition-colors ${
+                  className={`flex-1 rounded-md px-2.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 sm:flex-none sm:px-3 ${
                     activeRole === r
                       ? 'bg-white text-slate-900 shadow-sm'
                       : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
-                  {r} View
+                  <span className="sm:hidden">{tStatus(r)}</span>
+                  <span className="hidden sm:inline">
+                    {r === 'buyer'
+                      ? t('app.roleViewBuyer')
+                      : r === 'supplier'
+                      ? t('app.roleViewSupplier')
+                      : t('app.roleViewAdmin')}
+                  </span>
                 </button>
               ))}
             </div>
 
-            <span className="text-xs text-slate-500">
-              {activeRole === 'buyer'
-                ? demoState.buyerProfile.companyName
-                : activeRole === 'supplier'
-                ? demoState.supplierProfile.businessName
-                : demoState.adminUser.displayName}
-            </span>
+            <div className="order-2 flex items-center gap-3 shrink-0 sm:order-none">
+              <LanguageToggle />
+              <span className="hidden lg:inline text-xs text-slate-500 whitespace-nowrap">
+                {activeRole === 'buyer'
+                  ? demoState.buyerProfile.companyName
+                  : activeRole === 'supplier'
+                  ? demoState.supplierProfile.businessName
+                  : demoState.adminUser.displayName}
+              </span>
+            </div>
           </div>
         </header>
 
@@ -928,7 +943,7 @@ export default function App() {
   if (!authReady) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-slate-50 text-sm text-slate-600">
-        Loading UptimeOS...
+        {t('common.loading')}
       </div>
     );
   }
@@ -951,32 +966,35 @@ export default function App() {
   return (
     <div className="min-h-screen bg-slate-50">
       <header className="border-b border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-6 py-3.5">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
           <div className="flex items-center gap-4">
-            <span className="text-lg font-bold tracking-tight text-slate-900">UptimeOS</span>
-            <span className="text-xs text-slate-500 capitalize">
-              {dbUser?.role ?? 'Account'} Workspace
+            <span className="text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0">
+              UptimeOS
+            </span>
+            <span className="hidden sm:inline text-xs text-slate-500 whitespace-nowrap">
+              {t('app.workspaceRole', { role: tStatus(dbUser?.role ?? 'buyer') })}
             </span>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            <LanguageToggle />
             <button
               type="button"
               onClick={loadAuthenticatedWorkspace}
               disabled={loadingData}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap shrink-0"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${loadingData ? 'animate-spin' : ''}`} />
-              Refresh
+              {t('common.refresh')}
             </button>
-            <span className="hidden sm:inline text-xs text-slate-600">{firebaseUser.email}</span>
+            <span className="hidden md:inline text-xs text-slate-600">{firebaseUser.email}</span>
             <button
               type="button"
               onClick={() => logOut()}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap shrink-0"
             >
               <LogOut className="h-3.5 w-3.5" />
-              Sign Out
+              {t('common.signOut')}
             </button>
           </div>
         </div>
@@ -991,7 +1009,7 @@ export default function App() {
 
         {!dbUser ? (
           <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-600">
-            Connecting to Cloud SQL workspace...
+            {t('common.connectingWorkspace')}
           </div>
         ) : dbUser.role === 'admin' && adminOverview ? (
           <AdminDashboard

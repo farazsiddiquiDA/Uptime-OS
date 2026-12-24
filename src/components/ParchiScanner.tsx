@@ -16,6 +16,7 @@ import {
   type StructuredSpecs,
 } from '../lib/uptimeLogic';
 import { SAMPLE_PARCHI_BEARING_URL, SAMPLE_PARCHI_CONTACTOR_URL } from '../lib/demoStore';
+import { useLanguage } from '../lib/i18nContext';
 
 interface ParchiScannerProps {
   categories: Category[];
@@ -73,6 +74,7 @@ export function ParchiScanner({
   onSubmitRequest,
   onCancel,
 }: ParchiScannerProps) {
+  const { t } = useLanguage();
   const [entryMode, setEntryMode] = useState<'parchi_scan' | 'manual'>('parchi_scan');
   const [rawImageUrl, setRawImageUrl] = useState<string | null>(null);
   const [rawMimeType, setRawMimeType] = useState<string>('image/jpeg');
@@ -175,7 +177,6 @@ export function ParchiScanner({
     setHumanReviewed(false);
 
     if (isDemoMode) {
-      // Immediately showcase realistic sample extraction in Demo Sandbox
       if (sampleKind === 'bearing') {
         const ext: ExtractedSpecs = {
           partName: 'Deep Groove Ball Bearing',
@@ -268,11 +269,7 @@ export function ParchiScanner({
         if (matchedCat) setCategoryId(matchedCat.id);
       }
     } catch (err) {
-      setExtractError(
-        err instanceof Error
-          ? err.message
-          : 'Extraction failed. You can edit all specifications manually below.',
-      );
+      setExtractError(err instanceof Error ? err.message : t('scan.extractFailed'));
     } finally {
       setExtracting(false);
     }
@@ -282,11 +279,11 @@ export function ParchiScanner({
     e.preventDefault();
     setSubmitError(null);
     if (!approvedSpecs.partName.trim()) {
-      setSubmitError('Part name is required.');
+      setSubmitError(t('scan.errPartName'));
       return;
     }
     if (!humanReviewed) {
-      setSubmitError('Please check the confirmation box verifying the approved specifications.');
+      setSubmitError(t('scan.errReviewRequired'));
       return;
     }
 
@@ -328,7 +325,7 @@ export function ParchiScanner({
         approvedSpecs,
       });
     } catch (err) {
-      setSubmitError(err instanceof Error ? err.message : 'Failed to create request');
+      setSubmitError(err instanceof Error ? err.message : t('scan.errCreate'));
     } finally {
       setSubmitting(false);
     }
@@ -342,15 +339,11 @@ export function ParchiScanner({
     } focus:outline-none`;
 
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-6">
+    <div className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-4">
         <div>
-          <h2 className="text-lg font-bold text-slate-900">
-            New Emergency Spare-Part Request
-          </h2>
-          <p className="text-xs text-slate-600">
-            AI extracts. Validation checks. Human approves. Original slip stays linked for supplier verification.
-          </p>
+          <h2 className="text-lg font-bold text-slate-900">{t('scan.title')}</h2>
+          <p className="text-xs text-slate-600">{t('scan.subtitle')}</p>
         </div>
 
         <div className="flex items-center gap-1 rounded-lg bg-slate-100 p-1">
@@ -364,7 +357,7 @@ export function ParchiScanner({
             }`}
           >
             <Camera className="h-3.5 w-3.5" />
-            Scan Parchi
+            {t('scan.modeScan')}
           </button>
           <button
             type="button"
@@ -376,7 +369,7 @@ export function ParchiScanner({
             }`}
           >
             <FileText className="h-3.5 w-3.5" />
-            Manual Entry
+            {t('scan.modeManual')}
           </button>
         </div>
       </div>
@@ -387,22 +380,22 @@ export function ParchiScanner({
             <div className="space-y-3 lg:col-span-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs font-semibold text-slate-700">
-                  Original Maintenance Slip (Parchi)
+                  {t('scan.originalSlipLabel')}
                 </span>
                 <div className="flex flex-wrap gap-1.5">
                   <button
                     type="button"
                     onClick={() => loadSampleSlip(SAMPLE_PARCHI_BEARING_URL, 'bearing')}
-                    className="rounded border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-100"
+                    className="rounded border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-100 whitespace-nowrap"
                   >
-                    Sample Bearing Slip
+                    {t('scan.sampleBearing')}
                   </button>
                   <button
                     type="button"
                     onClick={() => loadSampleSlip(SAMPLE_PARCHI_CONTACTOR_URL, 'contactor')}
-                    className="rounded border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-100"
+                    className="rounded border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-100 whitespace-nowrap"
                   >
-                    Sample Contactor Slip
+                    {t('scan.sampleContactor')}
                   </button>
                 </div>
               </div>
@@ -424,18 +417,16 @@ export function ParchiScanner({
                 >
                   <Upload className="h-8 w-8 text-slate-400" />
                   <span className="mt-3 text-sm font-semibold text-slate-800">
-                    Upload or Capture Maintenance Slip
+                    {t('scan.uploadTitle')}
                   </span>
-                  <span className="mt-1 text-xs text-slate-500">
-                    JPEG, PNG, or WEBP · Handwritten or printed parchi
-                  </span>
+                  <span className="mt-1 text-xs text-slate-500">{t('scan.uploadHint')}</span>
                 </button>
               ) : (
                 <div className="space-y-2.5">
                   <div className="relative flex h-72 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-slate-950">
                     <img
                       src={rawImageUrl}
-                      alt="Uploaded maintenance parchi slip"
+                      alt={t('scan.slipAlt')}
                       referrerPolicy="no-referrer"
                       className="max-h-full max-w-full object-contain transition-transform duration-150"
                       style={{
@@ -445,33 +436,33 @@ export function ParchiScanner({
                   </div>
 
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
                       <button
                         type="button"
                         onClick={() => setRotationDeg((r) => (r + 90) % 360)}
-                        className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                        className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap"
                       >
                         <RotateCw className="h-3.5 w-3.5" />
-                        Rotate 90°
+                        {t('scan.rotate')}
                       </button>
                       <button
                         type="button"
                         onClick={() => setCropTight((c) => !c)}
-                        className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-1.5 text-xs font-medium ${
+                        className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-1.5 text-xs font-medium whitespace-nowrap ${
                           cropTight
                             ? 'border-sky-600 bg-sky-50 text-sky-800'
                             : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
                         }`}
                       >
                         <Crop className="h-3.5 w-3.5" />
-                        {cropTight ? 'Reset Crop' : 'Tight Crop'}
+                        {cropTight ? t('scan.cropReset') : t('scan.cropTight')}
                       </button>
                       <button
                         type="button"
                         onClick={() => fileInputRef.current?.click()}
-                        className="rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                        className="rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap"
                       >
-                        Retake
+                        {t('scan.retake')}
                       </button>
                     </div>
 
@@ -479,10 +470,10 @@ export function ParchiScanner({
                       type="button"
                       disabled={extracting}
                       onClick={handleRunExtraction}
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-50 whitespace-nowrap"
                     >
                       <Sparkles className="h-3.5 w-3.5" />
-                      {extracting ? 'Extracting...' : 'Extract with ParchiScan'}
+                      {extracting ? t('scan.extracting') : t('scan.extractCta')}
                     </button>
                   </div>
                 </div>
@@ -500,7 +491,7 @@ export function ParchiScanner({
                     <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
                     <div>
                       <p className="font-semibold">
-                        ParchiScan Verification Notice ({extractedSpecs.rawModel || 'AI'})
+                        {t('scan.extractNotice', { model: extractedSpecs.rawModel || 'AI' })}
                       </p>
                       <p className="mt-0.5">{extractedSpecs.confidenceNotes}</p>
                     </div>
@@ -514,11 +505,11 @@ export function ParchiScanner({
           <div className={entryMode === 'parchi_scan' ? 'space-y-4 lg:col-span-7' : 'space-y-4'}>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-sm font-semibold text-slate-900">
-                Approved Part Specifications
+                {t('scan.approvedSpecsTitle')}
               </h3>
               {correctedFields.length > 0 && (
                 <span className="text-xs font-medium text-sky-700">
-                  Buyer edited: {correctedFields.join(', ')}
+                  {t('scan.buyerEdited', { fields: correctedFields.join(', ') })}
                 </span>
               )}
             </div>
@@ -526,9 +517,11 @@ export function ParchiScanner({
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
                 <label className="flex items-center justify-between text-xs font-semibold text-slate-700">
-                  <span>Part Name *</span>
+                  <span>{t('scan.fieldPartName')}</span>
                   {uncertainSet.has('partName') && (
-                    <span className="text-[11px] font-medium text-amber-700">Verify</span>
+                    <span className="text-[11px] font-medium text-amber-700">
+                      {t('scan.verifyBadge')}
+                    </span>
                   )}
                 </label>
                 <input
@@ -537,16 +530,18 @@ export function ParchiScanner({
                   onChange={(e) =>
                     setApprovedSpecs((s) => ({ ...s, partName: e.target.value }))
                   }
-                  placeholder="e.g. Deep Groove Ball Bearing"
+                  placeholder={t('scan.fieldPartNamePh')}
                   className={specFieldClass('partName')}
                 />
               </div>
 
               <div>
                 <label className="flex items-center justify-between text-xs font-semibold text-slate-700">
-                  <span>Part Number</span>
+                  <span>{t('scan.fieldPartNumber')}</span>
                   {uncertainSet.has('partNumber') && (
-                    <span className="text-[11px] font-medium text-amber-700">Uncertain — Verify</span>
+                    <span className="text-[11px] font-medium text-amber-700">
+                      {t('scan.uncertainBadge')}
+                    </span>
                   )}
                 </label>
                 <input
@@ -554,16 +549,18 @@ export function ParchiScanner({
                   onChange={(e) =>
                     setApprovedSpecs((s) => ({ ...s, partNumber: e.target.value }))
                   }
-                  placeholder="e.g. 6205-2RS"
+                  placeholder={t('scan.fieldPartNumberPh')}
                   className={`${specFieldClass('partNumber')} font-mono`}
                 />
               </div>
 
               <div>
                 <label className="flex items-center justify-between text-xs font-semibold text-slate-700">
-                  <span>Manufacturer / Brand</span>
+                  <span>{t('scan.fieldManufacturer')}</span>
                   {uncertainSet.has('manufacturer') && (
-                    <span className="text-[11px] font-medium text-amber-700">Verify</span>
+                    <span className="text-[11px] font-medium text-amber-700">
+                      {t('scan.verifyBadge')}
+                    </span>
                   )}
                 </label>
                 <input
@@ -571,16 +568,18 @@ export function ParchiScanner({
                   onChange={(e) =>
                     setApprovedSpecs((s) => ({ ...s, manufacturer: e.target.value }))
                   }
-                  placeholder="e.g. SKF, Schneider, Festo"
+                  placeholder={t('scan.fieldManufacturerPh')}
                   className={specFieldClass('manufacturer')}
                 />
               </div>
 
               <div>
                 <label className="flex items-center justify-between text-xs font-semibold text-slate-700">
-                  <span>Model / Series</span>
+                  <span>{t('scan.fieldModel')}</span>
                   {uncertainSet.has('model') && (
-                    <span className="text-[11px] font-medium text-amber-700">Verify</span>
+                    <span className="text-[11px] font-medium text-amber-700">
+                      {t('scan.verifyBadge')}
+                    </span>
                   )}
                 </label>
                 <input
@@ -588,14 +587,14 @@ export function ParchiScanner({
                   onChange={(e) =>
                     setApprovedSpecs((s) => ({ ...s, model: e.target.value }))
                   }
-                  placeholder="e.g. Explorer 6205"
+                  placeholder={t('scan.fieldModelPh')}
                   className={specFieldClass('model')}
                 />
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700">
-                  Required Quantity *
+                  {t('scan.fieldQuantity')}
                 </label>
                 <input
                   required
@@ -614,7 +613,7 @@ export function ParchiScanner({
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700">
-                  Spare-Part Category
+                  {t('scan.fieldCategory')}
                 </label>
                 <select
                   value={categoryId}
@@ -631,9 +630,11 @@ export function ParchiScanner({
 
               <div>
                 <label className="flex items-center justify-between text-xs font-semibold text-slate-700">
-                  <span>Dimensions</span>
+                  <span>{t('scan.fieldDimensions')}</span>
                   {uncertainSet.has('dimensions') && (
-                    <span className="text-[11px] font-medium text-amber-700">Verify</span>
+                    <span className="text-[11px] font-medium text-amber-700">
+                      {t('scan.verifyBadge')}
+                    </span>
                   )}
                 </label>
                 <input
@@ -641,16 +642,18 @@ export function ParchiScanner({
                   onChange={(e) =>
                     setApprovedSpecs((s) => ({ ...s, dimensions: e.target.value }))
                   }
-                  placeholder="e.g. 25x52x15 mm"
+                  placeholder={t('scan.fieldDimensionsPh')}
                   className={specFieldClass('dimensions')}
                 />
               </div>
 
               <div>
                 <label className="flex items-center justify-between text-xs font-semibold text-slate-700">
-                  <span>Voltage / Power Specs</span>
+                  <span>{t('scan.fieldVoltage')}</span>
                   {uncertainSet.has('voltagePower') && (
-                    <span className="text-[11px] font-medium text-amber-700">Verify</span>
+                    <span className="text-[11px] font-medium text-amber-700">
+                      {t('scan.verifyBadge')}
+                    </span>
                   )}
                 </label>
                 <input
@@ -658,7 +661,7 @@ export function ParchiScanner({
                   onChange={(e) =>
                     setApprovedSpecs((s) => ({ ...s, voltagePower: e.target.value }))
                   }
-                  placeholder="e.g. 220V AC Coil, 25A"
+                  placeholder={t('scan.fieldVoltagePh')}
                   className={specFieldClass('voltagePower')}
                 />
               </div>
@@ -666,26 +669,28 @@ export function ParchiScanner({
 
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
-                <label className="block text-xs font-semibold text-slate-700">Material</label>
+                <label className="block text-xs font-semibold text-slate-700">
+                  {t('scan.fieldMaterial')}
+                </label>
                 <input
                   value={approvedSpecs.material}
                   onChange={(e) =>
                     setApprovedSpecs((s) => ({ ...s, material: e.target.value }))
                   }
-                  placeholder="e.g. Chrome Steel / Brass"
+                  placeholder={t('scan.fieldMaterialPh')}
                   className={specFieldClass('material')}
                 />
               </div>
               <div>
                 <label className="block text-xs font-semibold text-slate-700">
-                  Machine / Other Notes
+                  {t('scan.fieldOther')}
                 </label>
                 <input
                   value={approvedSpecs.otherSpecs}
                   onChange={(e) =>
                     setApprovedSpecs((s) => ({ ...s, otherSpecs: e.target.value }))
                   }
-                  placeholder="e.g. Line 3 Conveyor Drive"
+                  placeholder={t('scan.fieldOtherPh')}
                   className={specFieldClass('otherSpecs')}
                 />
               </div>
@@ -695,7 +700,7 @@ export function ParchiScanner({
             <div className="grid gap-4 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:grid-cols-2">
               <div>
                 <label className="block text-xs font-semibold text-slate-700">
-                  Search Radius (km)
+                  {t('scan.searchRadius')}
                 </label>
                 <input
                   type="number"
@@ -708,7 +713,7 @@ export function ParchiScanner({
               </div>
               <div>
                 <label className="block text-xs font-semibold text-slate-700">
-                  Max Search Window (minutes)
+                  {t('scan.maxWindow')}
                 </label>
                 <input
                   type="number"
@@ -722,7 +727,7 @@ export function ParchiScanner({
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700">
-                  Est. Hourly Production Loss (INR/hr)
+                  {t('scan.hourlyLoss')}
                 </label>
                 <input
                   type="number"
@@ -734,7 +739,7 @@ export function ParchiScanner({
               </div>
               <div>
                 <label className="block text-xs font-semibold text-slate-700">
-                  Projected Downtime Hours
+                  {t('scan.downtimeHours')}
                 </label>
                 <input
                   type="number"
@@ -747,9 +752,7 @@ export function ParchiScanner({
               </div>
 
               <div className="sm:col-span-2 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-2.5 text-xs">
-                <span className="text-slate-600">
-                  Estimated Downtime Cost (Estimate only — not a guaranteed financial loss):
-                </span>
+                <span className="text-slate-600">{t('scan.downtimeSummary')}</span>
                 <span className="font-mono text-sm font-bold text-slate-900 tabular-nums">
                   INR {downtimeEstimate.estimatedCost.toLocaleString()}
                 </span>
@@ -763,9 +766,7 @@ export function ParchiScanner({
                 onChange={(e) => setHumanReviewed(e.target.checked)}
                 className="mt-0.5 h-4 w-4 accent-sky-700"
               />
-              <span>
-                I confirm that I have reviewed all extracted or entered specifications (especially part number and dimensions) and approve sending this request to matched nearby suppliers.
-              </span>
+              <span>{t('scan.reviewConfirmText')}</span>
             </label>
 
             {submitError && (
@@ -780,7 +781,7 @@ export function ParchiScanner({
                 onClick={onCancel}
                 className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
               >
-                Cancel
+                {t('common.cancel')}
               </button>
               <button
                 type="submit"
@@ -788,7 +789,7 @@ export function ParchiScanner({
                 className="inline-flex items-center gap-1.5 rounded-lg bg-sky-700 px-5 py-2.5 text-xs font-semibold text-white hover:bg-sky-800 disabled:opacity-50"
               >
                 <Check className="h-4 w-4" />
-                {submitting ? 'Matching Suppliers...' : 'Approve & Dispatch Request'}
+                {submitting ? t('scan.dispatching') : t('scan.dispatchCta')}
               </button>
             </div>
           </div>

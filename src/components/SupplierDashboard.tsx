@@ -16,6 +16,7 @@ import type {
 } from '../types/uptime';
 import { ChatPanel } from './ChatPanel';
 import { QrCodeDisplay } from './QrCodeDisplay';
+import { useLanguage } from '../lib/i18nContext';
 
 interface SupplierDashboardProps {
   supplierProfile: SupplierProfile;
@@ -79,6 +80,7 @@ export function SupplierDashboard({
   onPurgeChat,
   onFetchRequestImage,
 }: SupplierDashboardProps) {
+  const { t, tStatus } = useLanguage();
   const [tab, setTab] = useState<'inbox' | 'verify_qr' | 'trust' | 'profile'>('inbox');
   const [selectedReqId, setSelectedReqId] = useState<number | null>(requests[0]?.request.id ?? null);
   const [parchiUrl, setParchiUrl] = useState<string | null>(null);
@@ -197,7 +199,7 @@ export function SupplierDashboard({
               tab === 'inbox' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
             }`}
           >
-            Targeted Requests ({requests.length})
+            {t('sup.tabInbox', { count: requests.length })}
           </button>
           <button
             type="button"
@@ -207,7 +209,7 @@ export function SupplierDashboard({
             }`}
           >
             <QrCode className="h-3.5 w-3.5" />
-            Verify Gate Pass
+            {t('sup.tabVerifyQr')}
           </button>
           <button
             type="button"
@@ -216,7 +218,7 @@ export function SupplierDashboard({
               tab === 'trust' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
             }`}
           >
-            Trust & Fulfilment ({transactions.length})
+            {t('sup.tabTrust', { count: transactions.length })}
           </button>
           <button
             type="button"
@@ -225,7 +227,7 @@ export function SupplierDashboard({
               tab === 'profile' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
             }`}
           >
-            Business Profile
+            {t('sup.tabProfile')}
           </button>
         </div>
 
@@ -233,8 +235,8 @@ export function SupplierDashboard({
           {supplierProfile.businessName} ·{' '}
           <span className="font-mono font-semibold text-slate-900 tabular-nums">
             {trustScore?.score !== null && trustScore?.score !== undefined
-              ? `Trust ${trustScore.score}/100`
-              : 'New Supplier (No rating history yet)'}
+              ? t('buyer.trustScore', { score: trustScore.score })
+              : t('sup.newSupplierRating')}
           </span>
         </div>
       </div>
@@ -252,17 +254,13 @@ export function SupplierDashboard({
 
       {tab === 'verify_qr' ? (
         <div className="mx-auto max-w-xl rounded-xl border border-slate-200 bg-white p-6">
-          <h3 className="text-base font-bold text-slate-900">
-            Verify Buyer QR Digital Gate Pass
-          </h3>
-          <p className="mt-1 text-xs text-slate-600">
-            Paste scanned QR JSON payload or enter the pass code and token below. Verification runs strictly on the server before authorizing release.
-          </p>
+          <h3 className="text-base font-bold text-slate-900">{t('sup.qrTitle')}</h3>
+          <p className="mt-1 text-xs text-slate-600">{t('sup.qrSubtitle')}</p>
 
           <div className="mt-4 space-y-4">
             <div>
               <label className="block text-xs font-semibold text-slate-700">
-                Paste Scanned QR Payload (JSON, optional)
+                {t('sup.qrJsonLabel')}
               </label>
               <input
                 value={qrRawJson}
@@ -285,7 +283,7 @@ export function SupplierDashboard({
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
                 <label className="block text-xs font-semibold text-slate-700">
-                  Gate Pass Code *
+                  {t('sup.qrCodeLabel')}
                 </label>
                 <input
                   value={verifyCode}
@@ -296,12 +294,12 @@ export function SupplierDashboard({
               </div>
               <div>
                 <label className="block text-xs font-semibold text-slate-700">
-                  Verification Token *
+                  {t('sup.qrTokenLabel')}
                 </label>
                 <input
                   value={verifyToken}
                   onChange={(e) => setVerifyToken(e.target.value)}
-                  placeholder="24-char security token"
+                  placeholder={t('sup.qrTokenPh')}
                   className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm"
                 />
               </div>
@@ -316,13 +314,13 @@ export function SupplierDashboard({
                   const msg = await onVerifyGatePass(verifyCode, verifyToken);
                   setVerifyResult(msg);
                 } catch (err) {
-                  setVerifyError(err instanceof Error ? err.message : 'Verification failed');
+                  setVerifyError(err instanceof Error ? err.message : t('sup.qrVerifyFailed'));
                 }
               }}
               className="inline-flex items-center gap-2 rounded-lg bg-sky-700 px-5 py-2.5 text-xs font-semibold text-white hover:bg-sky-800"
             >
               <ShieldCheck className="h-4 w-4" />
-              Verify Pass & Complete Collection
+              {t('sup.qrVerifyCta')}
             </button>
 
             {verifyResult && (
@@ -340,16 +338,12 @@ export function SupplierDashboard({
       ) : tab === 'trust' ? (
         <div className="space-y-5">
           <div className="rounded-xl border border-slate-200 bg-white p-6">
-            <h3 className="text-base font-bold text-slate-900">
-              Measurable Supplier Trust Score
-            </h3>
-            <p className="mt-1 text-xs text-slate-500">
-              Calculated solely from delivered alerts, response times, stock accuracy, and fulfilled reservations. Undelivered alerts are never penalized.
-            </p>
+            <h3 className="text-base font-bold text-slate-900">{t('sup.trustTitle')}</h3>
+            <p className="mt-1 text-xs text-slate-500">{t('sup.trustSubtitle')}</p>
 
             <div className="mt-5 grid gap-4 sm:grid-cols-5">
               <div className="rounded-lg border border-slate-200 bg-slate-50 p-4">
-                <span className="text-xs text-slate-500">Overall Score</span>
+                <span className="text-xs text-slate-500">{t('sup.metricOverall')}</span>
                 <p className="mt-1 font-mono text-2xl font-bold text-slate-900 tabular-nums">
                   {trustScore?.score !== null && trustScore?.score !== undefined
                     ? `${trustScore.score}/100`
@@ -357,7 +351,7 @@ export function SupplierDashboard({
                 </p>
               </div>
               <div className="rounded-lg border border-slate-200 bg-slate-50 p-4">
-                <span className="text-xs text-slate-500">Response Rate</span>
+                <span className="text-xs text-slate-500">{t('sup.metricResponseRate')}</span>
                 <p className="mt-1 font-mono text-xl font-bold text-slate-900 tabular-nums">
                   {trustScore?.responseRatePct !== null && trustScore?.responseRatePct !== undefined
                     ? `${trustScore.responseRatePct}%`
@@ -365,7 +359,7 @@ export function SupplierDashboard({
                 </p>
               </div>
               <div className="rounded-lg border border-slate-200 bg-slate-50 p-4">
-                <span className="text-xs text-slate-500">Avg Response</span>
+                <span className="text-xs text-slate-500">{t('sup.metricAvgResponse')}</span>
                 <p className="mt-1 font-mono text-xl font-bold text-slate-900 tabular-nums">
                   {trustScore?.avgResponseMinutes !== null &&
                   trustScore?.avgResponseMinutes !== undefined
@@ -374,7 +368,7 @@ export function SupplierDashboard({
                 </p>
               </div>
               <div className="rounded-lg border border-slate-200 bg-slate-50 p-4">
-                <span className="text-xs text-slate-500">Stock Accuracy</span>
+                <span className="text-xs text-slate-500">{t('sup.metricStockAccuracy')}</span>
                 <p className="mt-1 font-mono text-xl font-bold text-slate-900 tabular-nums">
                   {trustScore?.stockAccuracyPct !== null &&
                   trustScore?.stockAccuracyPct !== undefined
@@ -383,7 +377,7 @@ export function SupplierDashboard({
                 </p>
               </div>
               <div className="rounded-lg border border-slate-200 bg-slate-50 p-4">
-                <span className="text-xs text-slate-500">Fulfilment Rate</span>
+                <span className="text-xs text-slate-500">{t('sup.metricFulfilment')}</span>
                 <p className="mt-1 font-mono text-xl font-bold text-slate-900 tabular-nums">
                   {trustScore?.fulfilmentRatePct !== null &&
                   trustScore?.fulfilmentRatePct !== undefined
@@ -395,24 +389,26 @@ export function SupplierDashboard({
           </div>
 
           <div className="rounded-xl border border-slate-200 bg-white p-6">
-            <h3 className="text-base font-bold text-slate-900">Fulfilled Collections</h3>
+            <h3 className="text-base font-bold text-slate-900">{t('sup.fulfilledTitle')}</h3>
             {transactions.length === 0 ? (
-              <p className="mt-3 text-xs text-slate-500">No fulfilled transactions recorded yet.</p>
+              <p className="mt-3 text-xs text-slate-500">{t('sup.fulfilledEmpty')}</p>
             ) : (
               <div className="mt-3 divide-y divide-slate-100 text-sm">
-                {transactions.map((t) => (
-                  <div key={t.id} className="flex items-center justify-between py-2.5">
+                {transactions.map((txn) => (
+                  <div key={txn.id} className="flex items-center justify-between py-2.5">
                     <div>
                       <span className="font-mono text-xs font-semibold text-slate-800">
-                        {t.transactionCode}
+                        {txn.transactionCode}
                       </span>
-                      <p className="text-slate-700">{t.partSummary}</p>
+                      <p className="text-slate-700">{txn.partSummary}</p>
                     </div>
                     <div className="text-right font-mono tabular-nums">
                       <p className="font-semibold text-slate-900">
-                        INR {t.totalPrice.toLocaleString()}
+                        INR {txn.totalPrice.toLocaleString()}
                       </p>
-                      <p className="text-xs text-slate-500">Qty {t.quantity}</p>
+                      <p className="text-xs text-slate-500">
+                        {t('common.qty')} {txn.quantity}
+                      </p>
                     </div>
                   </div>
                 ))}
@@ -422,34 +418,32 @@ export function SupplierDashboard({
         </div>
       ) : tab === 'profile' ? (
         <div className="rounded-xl border border-slate-200 bg-white p-6 space-y-3 text-sm">
-          <h3 className="text-base font-bold text-slate-900">Supplier Profile Summary</h3>
-          <p className="text-xs text-slate-500">
-            Privacy guarantee: UptimeOS never asks for or exposes your complete inventory counts.
-          </p>
+          <h3 className="text-base font-bold text-slate-900">{t('sup.profileTitle')}</h3>
+          <p className="text-xs text-slate-500">{t('sup.profilePrivacy')}</p>
           <div className="grid gap-4 pt-2 sm:grid-cols-2">
             <div>
-              <span className="text-xs text-slate-500">Business Name</span>
+              <span className="text-xs text-slate-500">{t('sup.profileBusinessName')}</span>
               <p className="font-semibold text-slate-900">{supplierProfile.businessName}</p>
             </div>
             <div>
-              <span className="text-xs text-slate-500">Business Type</span>
+              <span className="text-xs text-slate-500">{t('sup.profileBusinessType')}</span>
               <p className="font-semibold text-slate-900">{supplierProfile.businessType}</p>
             </div>
             <div>
-              <span className="text-xs text-slate-500">Address & City</span>
+              <span className="text-xs text-slate-500">{t('sup.profileAddress')}</span>
               <p className="text-slate-800">
                 {supplierProfile.address}, {supplierProfile.city}
               </p>
             </div>
             <div>
-              <span className="text-xs text-slate-500">Max Alert Radius</span>
+              <span className="text-xs text-slate-500">{t('sup.profileMaxRadius')}</span>
               <p className="font-mono text-slate-800 tabular-nums">
-                {supplierProfile.maxAlertRadiusKm} km
+                {supplierProfile.maxAlertRadiusKm} {t('common.km')}
               </p>
             </div>
           </div>
           <div>
-            <span className="text-xs text-slate-500">General Parts Handled</span>
+            <span className="text-xs text-slate-500">{t('sup.profileParts')}</span>
             <p className="mt-1 text-slate-800">{supplierProfile.generalPartsText}</p>
           </div>
         </div>
@@ -459,7 +453,7 @@ export function SupplierDashboard({
           <div className="space-y-2.5 lg:col-span-4">
             {requests.length === 0 ? (
               <div className="rounded-xl border border-slate-200 bg-white p-6 text-center text-sm text-slate-500">
-                No targeted buyer requests match your categories and radius yet.
+                {t('sup.inboxEmpty')}
               </div>
             ) : (
               requests.map((item) => {
@@ -480,16 +474,15 @@ export function SupplierDashboard({
                         {item.request.requestCode}
                       </span>
                       <span className="font-mono tabular-nums">
-                        {item.myNotification?.distanceKm ?? '—'} km
+                        {item.myNotification?.distanceKm ?? '—'} {t('common.km')}
                       </span>
                     </div>
                     <p className="mt-1 text-sm font-semibold text-slate-900">
                       {item.approvedSpecs?.partName}
                     </p>
                     <p className="mt-1 text-xs text-slate-500">
-                      {item.approvedSpecs?.partNumber || 'No Part #'} · Qty{' '}
-                      {item.approvedSpecs?.quantity} ·{' '}
-                      <span className="capitalize">{item.request.status.replace(/_/g, ' ')}</span>
+                      {item.approvedSpecs?.partNumber || t('common.noPartNo')} · {t('common.qty')}{' '}
+                      {item.approvedSpecs?.quantity} · <span>{tStatus(item.request.status)}</span>
                     </p>
                   </button>
                 );
@@ -501,7 +494,7 @@ export function SupplierDashboard({
           <div className="space-y-5 lg:col-span-8">
             {!selected ? (
               <div className="rounded-xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500">
-                Select a targeted request to inspect the original maintenance slip and submit availability.
+                {t('sup.selectPrompt')}
               </div>
             ) : (
               <>
@@ -510,8 +503,10 @@ export function SupplierDashboard({
                   <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-4">
                     <div>
                       <p className="font-mono text-xs font-semibold text-slate-500">
-                        {selected.request.requestCode} · Matched Distance:{' '}
-                        {selected.myNotification?.distanceKm ?? '—'} km
+                        {selected.request.requestCode} ·{' '}
+                        {t('sup.matchedDistance', {
+                          dist: selected.myNotification?.distanceKm ?? '—',
+                        })}
                       </p>
                       <h2 className="mt-0.5 text-xl font-bold text-slate-900">
                         {selected.approvedSpecs?.partName}
@@ -520,38 +515,38 @@ export function SupplierDashboard({
                     <button
                       type="button"
                       onClick={handleOpenChat}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 whitespace-nowrap"
                     >
                       <MessageSquare className="h-3.5 w-3.5" />
-                      Message Buyer
+                      {t('sup.messageBuyer')}
                     </button>
                   </div>
 
                   <div className="mt-4 grid gap-5 md:grid-cols-2">
                     <div className="space-y-2 text-sm">
                       <h4 className="text-xs font-semibold text-slate-500">
-                        Buyer-Approved Specifications
+                        {t('sup.buyerApprovedSpecs')}
                       </h4>
                       <dl className="grid grid-cols-2 gap-x-3 gap-y-2 text-xs">
-                        <dt className="text-slate-500">Manufacturer</dt>
+                        <dt className="text-slate-500">{t('sup.specManufacturer')}</dt>
                         <dd className="font-medium text-slate-900">
                           {selected.approvedSpecs?.manufacturer || '—'}
                         </dd>
-                        <dt className="text-slate-500">Part Number</dt>
+                        <dt className="text-slate-500">{t('sup.specPartNumber')}</dt>
                         <dd className="font-mono font-semibold text-slate-900">
                           {selected.approvedSpecs?.partNumber || '—'}
                         </dd>
-                        <dt className="text-slate-500">Model</dt>
+                        <dt className="text-slate-500">{t('sup.specModel')}</dt>
                         <dd className="text-slate-800">{selected.approvedSpecs?.model || '—'}</dd>
-                        <dt className="text-slate-500">Required Qty</dt>
+                        <dt className="text-slate-500">{t('sup.specQty')}</dt>
                         <dd className="font-mono font-semibold text-slate-900 tabular-nums">
                           {selected.approvedSpecs?.quantity}
                         </dd>
-                        <dt className="text-slate-500">Dimensions</dt>
+                        <dt className="text-slate-500">{t('sup.specDimensions')}</dt>
                         <dd className="text-slate-800">
                           {selected.approvedSpecs?.dimensions || '—'}
                         </dd>
-                        <dt className="text-slate-500">Voltage / Power</dt>
+                        <dt className="text-slate-500">{t('sup.specVoltage')}</dt>
                         <dd className="text-slate-800">
                           {selected.approvedSpecs?.voltagePower || '—'}
                         </dd>
@@ -560,18 +555,18 @@ export function SupplierDashboard({
 
                     <div>
                       <h4 className="text-xs font-semibold text-slate-500">
-                        Original Parchi Image (Authorized View)
+                        {t('sup.originalParchiAuthorized')}
                       </h4>
                       {parchiUrl ? (
                         <img
                           src={parchiUrl}
-                          alt="Buyer maintenance slip"
+                          alt={t('sup.buyerSlipAlt')}
                           referrerPolicy="no-referrer"
                           className="mt-2 max-h-56 w-full rounded-lg border border-slate-200 bg-slate-950 object-contain"
                         />
                       ) : (
                         <div className="mt-2 flex h-40 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-xs text-slate-500">
-                          Manual entry request (no slip image attached)
+                          {t('sup.manualNoSlip')}
                         </div>
                       )}
                     </div>
@@ -587,22 +582,20 @@ export function SupplierDashboard({
                       className="rounded-xl border border-sky-300 bg-sky-50 p-5 space-y-3"
                     >
                       <h4 className="text-sm font-bold text-sky-950">
-                        Buyer Selected Your Offer — Confirm Stock Reservation
+                        {t('sup.pendingResvTitle')}
                       </h4>
-                      <p className="text-xs text-sky-900">
-                        Physically set aside the requested parts before confirming. Confirming locks this request and issues a Digital Gate Pass.
-                      </p>
+                      <p className="text-xs text-sky-900">{t('sup.pendingResvBody')}</p>
                       <div className="flex flex-wrap gap-2">
                         <button
                           type="button"
                           onClick={async () => {
                             await onConfirmReservation(r.id, true);
-                            setStatusMessage('Reservation confirmed and Digital Gate Pass generated.');
+                            setStatusMessage(t('sup.msgReserved'));
                           }}
-                          className="inline-flex items-center gap-1.5 rounded-lg bg-sky-700 px-4 py-2 text-xs font-semibold text-white hover:bg-sky-800"
+                          className="inline-flex items-center gap-1.5 rounded-lg bg-sky-700 px-4 py-2 text-xs font-semibold text-white hover:bg-sky-800 whitespace-nowrap"
                         >
                           <CheckCircle2 className="h-4 w-4" />
-                          Confirm Stock Reserved
+                          {t('sup.confirmReserved')}
                         </button>
                         <button
                           type="button"
@@ -612,12 +605,12 @@ export function SupplierDashboard({
                               false,
                               'Stock sold out at counter before reservation lock',
                             );
-                            setStatusMessage('Reservation declined — buyer returned to remaining offers.');
+                            setStatusMessage(t('sup.msgDeclinedResv'));
                           }}
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-red-300 bg-white px-4 py-2 text-xs font-semibold text-red-700 hover:bg-red-50"
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-red-300 bg-white px-4 py-2 text-xs font-semibold text-red-700 hover:bg-red-50 whitespace-nowrap"
                         >
                           <XCircle className="h-4 w-4" />
-                          Mark Stock Unavailable
+                          {t('sup.markUnavailable')}
                         </button>
                       </div>
                     </div>
@@ -638,27 +631,27 @@ export function SupplierDashboard({
                   <div className="grid gap-5 md:grid-cols-2">
                     <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-3">
                       <h3 className="text-sm font-bold text-slate-900">
-                        1. Verify Parchi & Stock Availability
+                        {t('sup.step1Title')}
                       </h3>
                       <div>
                         <label className="block text-xs font-semibold text-slate-700">
-                          Original Slip Check
+                          {t('sup.slipCheckLabel')}
                         </label>
                         <select
                           value={parchiCheck}
                           onChange={(e) => setParchiCheck(e.target.value as any)}
                           className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs"
                         >
-                          <option value="verified_match">Specs Match Original Parchi</option>
-                          <option value="mismatch_flagged">Flag Mismatch on Slip</option>
-                          <option value="clarification_needed">Request Buyer Clarification</option>
+                          <option value="verified_match">{t('sup.slipMatch')}</option>
+                          <option value="mismatch_flagged">{t('sup.slipMismatch')}</option>
+                          <option value="clarification_needed">{t('sup.slipClarify')}</option>
                         </select>
                       </div>
 
                       {parchiCheck !== 'verified_match' && (
                         <div>
                           <label className="block text-xs font-semibold text-amber-800">
-                            Describe Discrepancy (e.g. Slip reads 6205, extracted 6206)
+                            {t('sup.mismatchLabel')}
                           </label>
                           <textarea
                             rows={2}
@@ -671,16 +664,16 @@ export function SupplierDashboard({
 
                       <div>
                         <label className="block text-xs font-semibold text-slate-700">
-                          Stock Availability
+                          {t('sup.stockAvailLabel')}
                         </label>
                         <select
                           value={availabilityStatus}
                           onChange={(e) => setAvailabilityStatus(e.target.value as any)}
                           className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs"
                         >
-                          <option value="confirmed_available">Confirmed In Stock</option>
-                          <option value="clarifying">Need Clarification First</option>
-                          <option value="declined">Not Available / Decline</option>
+                          <option value="confirmed_available">{t('sup.availConfirmed')}</option>
+                          <option value="clarifying">{t('sup.availClarifying')}</option>
+                          <option value="declined">{t('sup.availDeclined')}</option>
                         </select>
                       </div>
 
@@ -694,28 +687,24 @@ export function SupplierDashboard({
                               mismatchNote: mismatchNote.trim() || undefined,
                               availabilityStatus,
                             });
-                            setStatusMessage('Verification and availability status saved.');
+                            setStatusMessage(t('sup.msgVerificationSaved'));
                           } catch (err) {
-                            setErrorMsg(err instanceof Error ? err.message : 'Failed to respond');
+                            setErrorMsg(err instanceof Error ? err.message : t('sup.errRespond'));
                           }
                         }}
                         className="w-full rounded-lg bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800"
                       >
-                        Save Verification & Availability
+                        {t('sup.saveVerification')}
                       </button>
                     </div>
 
                     {/* Step 2: Submit Verified Offer */}
                     <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-3">
-                      <h3 className="text-sm font-bold text-slate-900">
-                        2. Submit Offer
-                      </h3>
+                      <h3 className="text-sm font-bold text-slate-900">{t('sup.step2Title')}</h3>
                       {!isAvailabilityConfirmed ? (
                         <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
                           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
-                          <span>
-                            Confirm physical stock availability in Step 1 before submitting an offer. Declined or unverified suppliers cannot quote.
-                          </span>
+                          <span>{t('sup.step2Blocked')}</span>
                         </div>
                       ) : (
                         <form
@@ -733,11 +722,11 @@ export function SupplierDashboard({
                                 estimatedEtaMinutes: Number(etaMinutes),
                                 remarks,
                               });
-                              setStatusMessage('Offer submitted to buyer.');
+                              setStatusMessage(t('sup.msgOfferSubmitted'));
                               setUnitPrice('');
                               setRemarks('');
                             } catch (err) {
-                              setErrorMsg(err instanceof Error ? err.message : 'Offer error');
+                              setErrorMsg(err instanceof Error ? err.message : t('sup.errOffer'));
                             }
                           }}
                         >
@@ -745,7 +734,7 @@ export function SupplierDashboard({
                             required
                             value={confirmedPartDetails}
                             onChange={(e) => setConfirmedPartDetails(e.target.value)}
-                            placeholder="Confirmed Part & Brand Details"
+                            placeholder={t('sup.offerPartDetailsPh')}
                             className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-xs"
                           />
                           <div className="grid grid-cols-2 gap-2">
@@ -754,9 +743,9 @@ export function SupplierDashboard({
                               onChange={(e) => setCompatibilityType(e.target.value as any)}
                               className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
                             >
-                              <option value="exact_match">Exact Part Match</option>
-                              <option value="verified_alternative">Verified Alternative</option>
-                              <option value="needs_verification">Needs Buyer Verification</option>
+                              <option value="exact_match">{t('sup.compatExact')}</option>
+                              <option value="verified_alternative">{t('sup.compatAlt')}</option>
+                              <option value="needs_verification">{t('sup.compatVerify')}</option>
                             </select>
                             <input
                               required
@@ -764,7 +753,7 @@ export function SupplierDashboard({
                               min={1}
                               value={availableQty}
                               onChange={(e) => setAvailableQty(e.target.value)}
-                              placeholder="Qty"
+                              placeholder={t('sup.offerQtyPh')}
                               className="rounded-lg border border-slate-300 px-3 py-1.5 font-mono text-xs"
                             />
                           </div>
@@ -776,7 +765,7 @@ export function SupplierDashboard({
                               step="any"
                               value={unitPrice}
                               onChange={(e) => setUnitPrice(e.target.value)}
-                              placeholder="Unit Price (INR)"
+                              placeholder={t('sup.offerUnitPricePh')}
                               className="rounded-lg border border-slate-300 px-3 py-1.5 font-mono text-xs"
                             />
                             <input
@@ -785,7 +774,7 @@ export function SupplierDashboard({
                               min={1}
                               value={etaMinutes}
                               onChange={(e) => setEtaMinutes(e.target.value)}
-                              placeholder="Ready / ETA (min)"
+                              placeholder={t('sup.offerEtaPh')}
                               className="rounded-lg border border-slate-300 px-3 py-1.5 font-mono text-xs"
                             />
                           </div>
@@ -793,20 +782,20 @@ export function SupplierDashboard({
                             required
                             value={pickupLocation}
                             onChange={(e) => setPickupLocation(e.target.value)}
-                            placeholder="Pickup Counter / Location"
+                            placeholder={t('sup.offerPickupPh')}
                             className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-xs"
                           />
                           <input
                             value={remarks}
                             onChange={(e) => setRemarks(e.target.value)}
-                            placeholder="Remarks (seals, packaging, counter hours)"
+                            placeholder={t('sup.offerRemarksPh')}
                             className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-xs"
                           />
                           <button
                             type="submit"
                             className="w-full rounded-lg bg-sky-700 px-4 py-2 text-xs font-semibold text-white hover:bg-sky-800"
                           >
-                            Submit Verified Offer
+                            {t('sup.submitOffer')}
                           </button>
                         </form>
                       )}
@@ -830,7 +819,7 @@ export function SupplierDashboard({
                     }
                     messages={chatMessages}
                     currentRole="supplier"
-                    counterpartLabel="Factory Buyer"
+                    counterpartLabel={t('sup.chatCounterpartBuyer')}
                     onSendText={async (cid, text) => {
                       await onSendChatText(cid, text);
                       setChatMessages(await onLoadChatMessages(cid));

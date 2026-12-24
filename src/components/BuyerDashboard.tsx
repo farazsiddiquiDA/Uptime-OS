@@ -24,6 +24,7 @@ import {
 import { ParchiScanner } from './ParchiScanner';
 import { ChatPanel } from './ChatPanel';
 import { QrCodeDisplay } from './QrCodeDisplay';
+import { useLanguage } from '../lib/i18nContext';
 
 interface BuyerDashboardProps {
   requests: RequestBundle[];
@@ -75,6 +76,7 @@ export function BuyerDashboard({
   onPurgeChat,
   onFetchRequestImage,
 }: BuyerDashboardProps) {
+  const { t, tStatus } = useLanguage();
   const [tab, setTab] = useState<'requests' | 'new' | 'history'>('requests');
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'reserved' | 'closed'>('all');
   const [selectedReqId, setSelectedReqId] = useState<number | null>(requests[0]?.request.id ?? null);
@@ -136,7 +138,7 @@ export function BuyerDashboard({
       const msgs = await onLoadChatMessages(convId);
       setChatMessages(msgs);
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : 'Unable to open chat');
+      setActionError(err instanceof Error ? err.message : t('buyer.errOpenChat'));
     }
   };
 
@@ -161,6 +163,13 @@ export function BuyerDashboard({
     setChatMessages(msgs);
   };
 
+  const filterLabel = (f: 'all' | 'active' | 'reserved' | 'closed') => {
+    if (f === 'all') return t('buyer.filterAll');
+    if (f === 'active') return t('buyer.filterActive');
+    if (f === 'reserved') return t('buyer.filterReserved');
+    return t('buyer.filterClosed');
+  };
+
   return (
     <div className="space-y-6">
       {/* Workspace Action Bar */}
@@ -173,7 +182,7 @@ export function BuyerDashboard({
               tab === 'requests' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            Active Requests ({requests.length})
+            {t('buyer.tabActive', { count: requests.length })}
           </button>
           <button
             type="button"
@@ -183,7 +192,7 @@ export function BuyerDashboard({
             }`}
           >
             <Plus className="h-3.5 w-3.5" />
-            New Request
+            {t('buyer.tabNew')}
           </button>
           <button
             type="button"
@@ -192,7 +201,7 @@ export function BuyerDashboard({
               tab === 'history' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            Transaction History ({transactions.length})
+            {t('buyer.tabHistory', { count: transactions.length })}
           </button>
         </div>
 
@@ -203,7 +212,7 @@ export function BuyerDashboard({
             className="inline-flex items-center gap-1.5 rounded-lg bg-sky-700 px-4 py-2 text-xs font-semibold text-white hover:bg-sky-800 whitespace-nowrap shrink-0"
           >
             <Plus className="h-4 w-4" />
-            Emergency Part Request
+            {t('buyer.ctaEmergency')}
           </button>
         )}
       </div>
@@ -231,53 +240,49 @@ export function BuyerDashboard({
           onSubmitRequest={async (payload) => {
             await onCreateRequest(payload);
             setTab('requests');
-            setActionMsg('Emergency request approved and dispatched to matched nearby suppliers.');
+            setActionMsg(t('buyer.msgRequestCreated'));
           }}
           onCancel={() => setTab('requests')}
         />
       ) : tab === 'history' ? (
         <div className="rounded-xl border border-slate-200 bg-white">
           <div className="border-b border-slate-200 px-5 py-4">
-            <h3 className="text-base font-bold text-slate-900">
-              Completed Procurement Transactions
-            </h3>
-            <p className="text-xs text-slate-500">
-              Retained permanently for maintenance and procurement audit records, separate from deleted chat threads.
-            </p>
+            <h3 className="text-base font-bold text-slate-900">{t('buyer.historyTitle')}</h3>
+            <p className="text-xs text-slate-500">{t('buyer.historySubtitle')}</p>
           </div>
           {transactions.length === 0 ? (
             <div className="p-10 text-center text-sm text-slate-500">
-              No completed transactions yet. Verified QR gate pass collections appear here.
+              {t('buyer.historyEmpty')}
             </div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
                 <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
                   <tr>
-                    <th className="px-4 py-3">Transaction ID</th>
-                    <th className="px-4 py-3">Part Summary</th>
-                    <th className="px-4 py-3 text-right">Qty</th>
-                    <th className="px-4 py-3 text-right">Total (INR)</th>
-                    <th className="px-4 py-3">Status</th>
-                    <th className="px-4 py-3">Completed</th>
+                    <th className="px-4 py-3">{t('buyer.colTxnId')}</th>
+                    <th className="px-4 py-3">{t('buyer.colPartSummary')}</th>
+                    <th className="px-4 py-3 text-right">{t('buyer.colQty')}</th>
+                    <th className="px-4 py-3 text-right">{t('buyer.colTotal')}</th>
+                    <th className="px-4 py-3">{t('buyer.colStatus')}</th>
+                    <th className="px-4 py-3">{t('buyer.colCompleted')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {transactions.map((t) => (
-                    <tr key={t.id} className="hover:bg-slate-50">
+                  {transactions.map((txn) => (
+                    <tr key={txn.id} className="hover:bg-slate-50">
                       <td className="px-4 py-3 font-mono text-xs font-semibold text-slate-900">
-                        {t.transactionCode}
+                        {txn.transactionCode}
                       </td>
-                      <td className="px-4 py-3 text-slate-800">{t.partSummary}</td>
-                      <td className="px-4 py-3 text-right font-mono tabular-nums">{t.quantity}</td>
+                      <td className="px-4 py-3 text-slate-800">{txn.partSummary}</td>
+                      <td className="px-4 py-3 text-right font-mono tabular-nums">{txn.quantity}</td>
                       <td className="px-4 py-3 text-right font-mono font-medium tabular-nums">
-                        {t.totalPrice.toLocaleString()}
+                        {txn.totalPrice.toLocaleString()}
                       </td>
-                      <td className="px-4 py-3 text-xs font-medium text-emerald-700 capitalize">
-                        {t.status}
+                      <td className="px-4 py-3 text-xs font-medium text-emerald-700">
+                        {tStatus(txn.status)}
                       </td>
                       <td className="px-4 py-3 text-xs text-slate-500 tabular-nums">
-                        {new Date(t.completedAt).toLocaleString()}
+                        {new Date(txn.completedAt).toLocaleString()}
                       </td>
                     </tr>
                   ))}
@@ -296,27 +301,25 @@ export function BuyerDashboard({
                   key={f}
                   type="button"
                   onClick={() => setStatusFilter(f)}
-                  className={`flex-1 rounded-md px-2 py-1.5 text-xs font-medium capitalize transition-colors ${
+                  className={`flex-1 rounded-md px-2 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
                     statusFilter === f ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
                   }`}
                 >
-                  {f}
+                  {filterLabel(f)}
                 </button>
               ))}
             </div>
 
             {filteredRequests.length === 0 ? (
               <div className="rounded-xl border border-slate-200 bg-white p-6 text-center">
-                <p className="text-sm font-medium text-slate-700">No requests in this view</p>
-                <p className="mt-1 text-xs text-slate-500">
-                  Scan a maintenance parchi or enter specs manually to reach nearby suppliers.
-                </p>
+                <p className="text-sm font-medium text-slate-700">{t('buyer.emptyListTitle')}</p>
+                <p className="mt-1 text-xs text-slate-500">{t('buyer.emptyListBody')}</p>
                 <button
                   type="button"
                   onClick={() => setTab('new')}
                   className="mt-4 rounded-lg bg-sky-700 px-4 py-2 text-xs font-semibold text-white hover:bg-sky-800"
                 >
-                  Create First Request
+                  {t('buyer.emptyListCta')}
                 </button>
               </div>
             ) : (
@@ -338,19 +341,25 @@ export function BuyerDashboard({
                         <span className="font-mono font-semibold text-slate-800">
                           {item.request.requestCode}
                         </span>
-                        <span className="font-medium capitalize text-slate-700">
-                          {item.request.status.replace(/_/g, ' ')}
+                        <span className="font-medium text-slate-700">
+                          {tStatus(item.request.status)}
                         </span>
                       </div>
                       <p className="mt-1.5 text-sm font-semibold text-slate-900">
                         {item.approvedSpecs?.partName}
                       </p>
                       <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-500 tabular-nums">
-                        <span>{item.approvedSpecs?.partNumber || 'No Part #'}</span>
+                        <span>{item.approvedSpecs?.partNumber || t('common.noPartNo')}</span>
                         <span aria-hidden="true">·</span>
-                        <span>Qty {item.approvedSpecs?.quantity}</span>
+                        <span>
+                          {t('common.qty')} {item.approvedSpecs?.quantity}
+                        </span>
                         <span aria-hidden="true">·</span>
-                        <span>{item.offers.length} offers</span>
+                        <span>
+                          {item.offers.length === 1
+                            ? t('buyer.offersCountOne')
+                            : t('buyer.offersCount', { count: item.offers.length })}
+                        </span>
                       </div>
                     </button>
                   );
@@ -363,7 +372,7 @@ export function BuyerDashboard({
           <div className="space-y-5 lg:col-span-8">
             {!selected ? (
               <div className="rounded-xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500">
-                Select a request on the left to monitor supplier matching, inspect offers, or view your gate pass.
+                {t('buyer.selectPrompt')}
               </div>
             ) : (
               <>
@@ -376,10 +385,10 @@ export function BuyerDashboard({
                           {selected.request.requestCode}
                         </span>
                         <span aria-hidden="true">·</span>
-                        <span>{selected.category?.name ?? 'General Industrial'}</span>
+                        <span>{selected.category?.name ?? t('buyer.generalCategory')}</span>
                         <span aria-hidden="true">·</span>
-                        <span className="capitalize font-medium text-sky-700">
-                          {selected.request.status.replace(/_/g, ' ')}
+                        <span className="font-medium text-sky-700">
+                          {tStatus(selected.request.status)}
                         </span>
                       </div>
                       <h2 className="mt-1 text-xl font-bold text-slate-900">
@@ -394,7 +403,10 @@ export function BuyerDashboard({
                         ]
                           .filter(Boolean)
                           .join(' · ')}{' '}
-                        · Qty <span className="font-mono tabular-nums">{selected.approvedSpecs?.quantity}</span>
+                        · {t('common.qty')}{' '}
+                        <span className="font-mono tabular-nums">
+                          {selected.approvedSpecs?.quantity}
+                        </span>
                       </p>
                     </div>
 
@@ -409,15 +421,15 @@ export function BuyerDashboard({
                                 setBusy(true);
                                 try {
                                   await onExpandWave2(selected.request.id);
-                                  setActionMsg('Expanded targeted matching to Wave 2 nearby suppliers.');
+                                  setActionMsg(t('buyer.msgExpandedWave2'));
                                 } finally {
                                   setBusy(false);
                                 }
                               }}
-                              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 whitespace-nowrap"
                             >
                               <RefreshCw className="h-3.5 w-3.5" />
-                              Expand to Wave 2
+                              {t('buyer.expandWave2')}
                             </button>
                           )}
                           <button
@@ -427,14 +439,14 @@ export function BuyerDashboard({
                               setBusy(true);
                               try {
                                 await onCancelRequest(selected.request.id);
-                                setActionMsg('Request cancelled.');
+                                setActionMsg(t('buyer.msgCancelled'));
                               } finally {
                                 setBusy(false);
                               }
                             }}
-                            className="rounded-lg border border-red-200 bg-white px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50"
+                            className="rounded-lg border border-red-200 bg-white px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50 whitespace-nowrap"
                           >
-                            Cancel Request
+                            {t('buyer.cancelRequest')}
                           </button>
                         </>
                       )}
@@ -444,13 +456,13 @@ export function BuyerDashboard({
                   {/* Key Metrics Row */}
                   <div className="mt-4 grid gap-4 sm:grid-cols-4 text-xs">
                     <div>
-                      <span className="text-slate-500">Search Radius</span>
+                      <span className="text-slate-500">{t('buyer.metricRadius')}</span>
                       <p className="mt-0.5 font-mono text-sm font-semibold text-slate-900 tabular-nums">
-                        {selected.request.searchRadiusKm} km
+                        {selected.request.searchRadiusKm} {t('common.km')}
                       </p>
                     </div>
                     <div>
-                      <span className="text-slate-500">Search Window</span>
+                      <span className="text-slate-500">{t('buyer.metricWindow')}</span>
                       <p className="mt-0.5 font-mono text-sm font-semibold text-slate-900 tabular-nums">
                         {Math.max(
                           0,
@@ -458,24 +470,27 @@ export function BuyerDashboard({
                             (new Date(selected.request.expiresAt).getTime() - Date.now()) / 60000,
                           ),
                         )}{' '}
-                        min left
+                        {t('common.minLeft')}
                       </p>
                     </div>
                     <div>
-                      <span className="text-slate-500">Matching Wave</span>
+                      <span className="text-slate-500">{t('buyer.metricWave')}</span>
                       <p className="mt-0.5 font-mono text-sm font-semibold text-slate-900 tabular-nums">
-                        Wave {selected.request.waveNumber} ({selected.notifications.length} alerted)
+                        {t('buyer.metricWaveVal', {
+                          wave: selected.request.waveNumber,
+                          count: selected.notifications.length,
+                        })}
                       </p>
                     </div>
                     <div>
-                      <span className="text-slate-500">Est. Downtime Cost</span>
+                      <span className="text-slate-500">{t('buyer.metricDowntime')}</span>
                       <p className="mt-0.5 font-mono text-sm font-semibold text-amber-800 tabular-nums">
                         {selected.request.hourlyDowntimeCost && selected.request.estimatedDowntimeHours
                           ? `INR ${computeDowntimeCostEstimate(
                               selected.request.hourlyDowntimeCost,
                               selected.request.estimatedDowntimeHours,
-                            ).estimatedCost.toLocaleString()} (Est.)`
-                          : 'Not entered'}
+                            ).estimatedCost.toLocaleString()} (${t('common.est')})`
+                          : t('common.notEntered')}
                       </p>
                     </div>
                   </div>
@@ -484,7 +499,7 @@ export function BuyerDashboard({
                   {selected.notifications.length > 0 && (
                     <div className="mt-4 border-t border-slate-100 pt-3">
                       <p className="text-xs font-semibold text-slate-700">
-                        Targeted Supplier Dispatch Status
+                        {t('buyer.dispatchStatusTitle')}
                       </p>
                       <div className="mt-2 divide-y divide-slate-100 text-xs">
                         {selected.notifications.map((n) => (
@@ -495,12 +510,10 @@ export function BuyerDashboard({
                             <span className="font-medium text-slate-800">
                               {n.supplierName}{' '}
                               <span className="text-slate-500 font-normal">
-                                · {n.distanceKm} km · Wave {n.waveNumber}
+                                · {n.distanceKm} {t('common.km')} · {t('common.wave')} {n.waveNumber}
                               </span>
                             </span>
-                            <span className="font-mono text-slate-600 capitalize">
-                              {n.status.replace(/_/g, ' ')}
-                            </span>
+                            <span className="font-mono text-slate-600">{tStatus(n.status)}</span>
                           </div>
                         ))}
                       </div>
@@ -520,10 +533,10 @@ export function BuyerDashboard({
                         <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-700" />
                         <div className="flex-1">
                           <h4 className="text-sm font-bold text-amber-950">
-                            Supplier Flagged Parchi Discrepancy
+                            {t('buyer.mismatchTitle')}
                           </h4>
                           <p className="mt-1 text-xs text-amber-900">
-                            {mismatch.mismatchNote || 'A supplier requested specification verification against the original slip.'}
+                            {mismatch.mismatchNote || t('buyer.mismatchDefault')}
                           </p>
                           <button
                             type="button"
@@ -534,7 +547,7 @@ export function BuyerDashboard({
                             }
                             className="mt-3 rounded-lg bg-amber-700 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-amber-800"
                           >
-                            Review Slip & Update Approved Specs
+                            {t('buyer.mismatchBtn')}
                           </button>
                         </div>
                       </div>
@@ -547,11 +560,11 @@ export function BuyerDashboard({
                     {parchiPreviewUrl && (
                       <div>
                         <p className="text-xs font-semibold text-slate-700">
-                          Original Maintenance Slip (Protected Request Attachment)
+                          {t('buyer.originalSlipLabel')}
                         </p>
                         <img
                           src={parchiPreviewUrl}
-                          alt="Original parchi slip"
+                          alt={t('buyer.originalSlipAlt')}
                           referrerPolicy="no-referrer"
                           className="mt-2 max-h-64 w-full rounded-lg border border-slate-200 bg-slate-950 object-contain"
                         />
@@ -560,14 +573,14 @@ export function BuyerDashboard({
                     {editingSpecs && (
                       <div className="space-y-3">
                         <p className="text-xs font-semibold text-slate-900">
-                          Resolve & Re-Approve Specifications
+                          {t('buyer.resolveTitle')}
                         </p>
                         <input
                           value={editingSpecs.partNumber}
                           onChange={(e) =>
                             setEditingSpecs({ ...editingSpecs, partNumber: e.target.value })
                           }
-                          placeholder="Corrected Part Number"
+                          placeholder={t('buyer.resolvePartNoPlaceholder')}
                           className="w-full rounded-lg border border-slate-300 px-3 py-1.5 font-mono text-sm"
                         />
                         <input
@@ -575,7 +588,7 @@ export function BuyerDashboard({
                           onChange={(e) =>
                             setEditingSpecs({ ...editingSpecs, partName: e.target.value })
                           }
-                          placeholder="Part Name"
+                          placeholder={t('buyer.resolvePartNamePlaceholder')}
                           className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
                         />
                         <input
@@ -596,18 +609,18 @@ export function BuyerDashboard({
                             onClick={async () => {
                               await onResolveMismatchSpecs(selected.request.id, editingSpecs);
                               setEditingSpecs(null);
-                              setActionMsg('Approved specifications updated and mismatch resolved.');
+                              setActionMsg(t('buyer.msgSpecsResolved'));
                             }}
                             className="rounded-lg bg-sky-700 px-4 py-1.5 text-xs font-semibold text-white hover:bg-sky-800"
                           >
-                            Save Approved Specs
+                            {t('buyer.saveApprovedSpecs')}
                           </button>
                           <button
                             type="button"
                             onClick={() => setEditingSpecs(null)}
                             className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700"
                           >
-                            Cancel
+                            {t('common.cancel')}
                           </button>
                         </div>
                       </div>
@@ -621,11 +634,11 @@ export function BuyerDashboard({
                   selected.request.status !== 'fulfilled' && (
                     <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-xs text-red-900">
                       <p className="font-semibold">
-                        Previous supplier could not reserve stock ({selected.reservations.find((r) => r.status === 'failed')?.failureReason}).
+                        {t('buyer.failedResvTitle', {
+                          reason: selected.reservations.find((r) => r.status === 'failed')?.failureReason ?? '',
+                        })}
                       </p>
-                      <p className="mt-1">
-                        Your request has automatically reopened so you can select another offer or expand search to Wave 2.
-                      </p>
+                      <p className="mt-1">{t('buyer.failedResvBody')}</p>
                     </div>
                   )}
 
@@ -638,9 +651,7 @@ export function BuyerDashboard({
                       className="flex items-center gap-3 rounded-xl border border-sky-200 bg-sky-50 p-4 text-xs text-sky-950"
                     >
                       <Clock className="h-5 w-5 shrink-0 text-sky-700" />
-                      <span>
-                        Reservation request sent to selected supplier. Waiting for supplier to physically lock stock before issuing Digital Gate Pass.
-                      </span>
+                      <span>{t('buyer.pendingResvNotice')}</span>
                     </div>
                   ))}
 
@@ -658,33 +669,27 @@ export function BuyerDashboard({
                   <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-5 py-4">
                     <div>
                       <h3 className="text-base font-bold text-slate-900">
-                        Supplier Offers ({selected.offers.length})
+                        {t('buyer.offersTitle', { count: selected.offers.length })}
                       </h3>
-                      <p className="text-xs text-slate-500">
-                        Compare verified stock, distance, ETA, and measurable reliability. Offers are never auto-selected.
-                      </p>
+                      <p className="text-xs text-slate-500">{t('buyer.offersSubtitle')}</p>
                     </div>
                   </div>
 
                   {selected.offers.length === 0 ? (
                     <div className="p-6 space-y-4">
                       <div className="rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700">
-                        <p className="font-semibold text-slate-900">
-                          No local supplier confirmed availability within your search window yet.
-                        </p>
-                        <p className="mt-1 text-xs text-slate-600">
-                          Local matched dealers are reviewing your request. You can expand to Wave 2 or search external suppliers on IndiaMART below.
-                        </p>
+                        <p className="font-semibold text-slate-900">{t('buyer.noOffersTitle')}</p>
+                        <p className="mt-1 text-xs text-slate-600">{t('buyer.noOffersBody')}</p>
                       </div>
 
                       <div className="rounded-lg border border-slate-200 bg-white p-4">
                         <div className="flex flex-wrap items-center justify-between gap-3">
                           <div>
                             <p className="text-xs font-semibold text-slate-900">
-                              External Marketplace Fallback (IndiaMART)
+                              {t('buyer.indiamartTitle')}
                             </p>
                             <p className="mt-0.5 text-xs text-slate-500">
-                              External stock, seller reliability, pricing, and delivery are not verified by UptimeOS.
+                              {t('buyer.indiamartBody')}
                             </p>
                           </div>
                           <a
@@ -693,7 +698,7 @@ export function BuyerDashboard({
                             rel="noopener noreferrer"
                             className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-100 whitespace-nowrap shrink-0"
                           >
-                            Search on IndiaMART
+                            {t('buyer.indiamartCta')}
                             <ExternalLink className="h-3.5 w-3.5" />
                           </a>
                         </div>
@@ -714,30 +719,38 @@ export function BuyerDashboard({
                                 {offer.distanceKm !== null && (
                                   <>
                                     <span aria-hidden="true">·</span>
-                                    <span className="font-mono tabular-nums">{offer.distanceKm} km</span>
+                                    <span className="font-mono tabular-nums">
+                                      {offer.distanceKm} {t('common.km')}
+                                    </span>
                                   </>
                                 )}
                                 <span aria-hidden="true">·</span>
                                 <span>
                                   {offer.trustScore?.score !== null && offer.trustScore?.score !== undefined
-                                    ? `Trust ${offer.trustScore.score}/100`
-                                    : 'No rating history yet'}
+                                    ? t('buyer.trustScore', { score: offer.trustScore.score })
+                                    : t('buyer.noRatingHistory')}
                                 </span>
                               </div>
                               <p className="mt-1.5 text-sm font-medium text-slate-800">
                                 {offer.confirmedPartDetails}
                               </p>
                               <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-600">
-                                <span className="font-medium capitalize text-sky-700">
-                                  {offer.compatibilityType.replace(/_/g, ' ')}
+                                <span className="font-medium text-sky-700">
+                                  {tStatus(offer.compatibilityType)}
                                 </span>
                                 <span aria-hidden="true">·</span>
-                                <span>Pickup: {offer.pickupLocation}</span>
+                                <span>
+                                  {t('buyer.pickupPrefix')} {offer.pickupLocation}
+                                </span>
                                 <span aria-hidden="true">·</span>
-                                <span className="font-mono tabular-nums">ETA {offer.estimatedEtaMinutes} min</span>
+                                <span className="font-mono tabular-nums">
+                                  {t('buyer.etaValue', { min: offer.estimatedEtaMinutes })}
+                                </span>
                               </div>
                               {offer.remarks && (
-                                <p className="mt-1.5 text-xs text-slate-500">Note: {offer.remarks}</p>
+                                <p className="mt-1.5 text-xs text-slate-500">
+                                  {t('buyer.notePrefix')} {offer.remarks}
+                                </p>
                               )}
                             </div>
 
@@ -746,7 +759,8 @@ export function BuyerDashboard({
                                 INR {offer.totalPrice.toLocaleString()}
                               </p>
                               <p className="text-xs text-slate-500 font-mono tabular-nums">
-                                {offer.availableQuantity} pcs × INR {offer.unitPrice.toLocaleString()}
+                                {offer.availableQuantity} {t('common.pcs')} × INR{' '}
+                                {offer.unitPrice.toLocaleString()}
                               </p>
 
                               <div className="mt-3 flex flex-wrap justify-start md:justify-end gap-2">
@@ -759,10 +773,10 @@ export function BuyerDashboard({
                                       offer.supplierName,
                                     )
                                   }
-                                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 whitespace-nowrap"
                                 >
                                   <MessageSquare className="h-3.5 w-3.5" />
-                                  Chat
+                                  {t('common.chat')}
                                 </button>
 
                                 {offer.status === 'active' &&
@@ -776,27 +790,31 @@ export function BuyerDashboard({
                                         try {
                                           await onSelectOffer(selected.request.id, offer.id);
                                           setActionMsg(
-                                            `Selected offer from ${offer.supplierName}. Supplier has been prompted to confirm stock reservation.`,
+                                            t('buyer.msgOfferSelected', {
+                                              supplier: offer.supplierName,
+                                            }),
                                           );
                                         } catch (err) {
                                           setActionError(
-                                            err instanceof Error ? err.message : 'Could not select offer',
+                                            err instanceof Error
+                                              ? err.message
+                                              : t('buyer.errSelectOffer'),
                                           );
                                         } finally {
                                           setBusy(false);
                                         }
                                       }}
-                                      className="inline-flex items-center gap-1.5 rounded-lg bg-sky-700 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-sky-800 disabled:opacity-50"
+                                      className="inline-flex items-center gap-1.5 rounded-lg bg-sky-700 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-sky-800 disabled:opacity-50 whitespace-nowrap"
                                     >
                                       <CheckCircle2 className="h-3.5 w-3.5" />
-                                      Select Offer
+                                      {t('buyer.selectOffer')}
                                     </button>
                                   )}
 
                                 {offer.status !== 'active' && (
-                                  <span className="inline-flex items-center gap-1 px-2 py-1 text-xs font-semibold capitalize text-slate-700">
+                                  <span className="inline-flex items-center gap-1 px-2 py-1 text-xs font-semibold text-slate-700">
                                     <ShieldAlert className="h-3.5 w-3.5 text-slate-500" />
-                                    {offer.status}
+                                    {tStatus(offer.status)}
                                   </span>
                                 )}
                               </div>

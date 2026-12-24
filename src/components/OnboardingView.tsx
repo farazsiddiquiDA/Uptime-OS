@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Building2, Factory } from 'lucide-react';
 import type { Category } from '../types/uptime';
+import { useLanguage } from '../lib/i18nContext';
 
 interface OnboardingViewProps {
   userEmail: string;
@@ -44,6 +45,7 @@ export function OnboardingView({
   onSaveBuyer,
   onSaveSupplier,
 }: OnboardingViewProps) {
+  const { t } = useLanguage();
   const [roleChoice, setRoleChoice] = useState<'buyer' | 'supplier'>('buyer');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -93,7 +95,7 @@ export function OnboardingView({
         hourlyDowntimeCostInr: Number(hourlyDowntimeCost) || 25000,
       });
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to save buyer profile');
+      setError(err instanceof Error ? err.message : t('onboard.errSaveBuyer'));
     } finally {
       setSaving(false);
     }
@@ -103,7 +105,7 @@ export function OnboardingView({
     e.preventDefault();
     setError(null);
     if (selectedCatIds.length === 0) {
-      setError('Select at least one spare-part category.');
+      setError(t('onboard.errCategoryRequired'));
       return;
     }
     setSaving(true);
@@ -122,47 +124,47 @@ export function OnboardingView({
         maxAlertRadiusKm: Number(maxAlertRadiusKm) || 30,
       });
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to save supplier profile');
+      setError(err instanceof Error ? err.message : t('onboard.errSaveSupplier'));
     } finally {
       setSaving(false);
     }
   };
 
   return (
-    <div className="mx-auto max-w-3xl px-6 py-10">
+    <div className="mx-auto max-w-3xl px-4 py-8 sm:px-6 sm:py-10">
       <div className="rounded-xl border border-slate-200 bg-white p-6 sm:p-8">
-        <p className="text-xs font-medium text-slate-500">Account Setup · {userEmail}</p>
-        <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-900">
-          Choose your operational role
-        </h1>
-        <p className="mt-1 text-sm text-slate-600">
-          Set up a factory Buyer profile to source emergency spare parts, or a Supplier profile to receive targeted local requests without uploading full inventory.
+        <p className="text-xs font-medium text-slate-500">
+          {t('onboard.setupKicker', { email: userEmail })}
         </p>
+        <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-900">
+          {t('onboard.title')}
+        </h1>
+        <p className="mt-1 text-sm text-slate-600">{t('onboard.subtitle')}</p>
 
-        <div className="mt-6 grid grid-cols-2 gap-3 rounded-lg bg-slate-100 p-1">
+        <div className="mt-6 grid grid-cols-1 gap-2 rounded-lg bg-slate-100 p-1 sm:grid-cols-2 sm:gap-3">
           <button
             type="button"
             onClick={() => setRoleChoice('buyer')}
-            className={`flex items-center justify-center gap-2 rounded-md px-4 py-2.5 text-sm font-semibold transition-colors ${
+            className={`flex items-center justify-center gap-2 rounded-md px-4 py-2.5 text-sm font-semibold transition-colors whitespace-nowrap ${
               roleChoice === 'buyer'
                 ? 'bg-white text-slate-900 shadow-sm'
                 : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            <Factory className="h-4 w-4" />
-            Factory Buyer
+            <Factory className="h-4 w-4 shrink-0" />
+            {t('onboard.roleBuyer')}
           </button>
           <button
             type="button"
             onClick={() => setRoleChoice('supplier')}
-            className={`flex items-center justify-center gap-2 rounded-md px-4 py-2.5 text-sm font-semibold transition-colors ${
+            className={`flex items-center justify-center gap-2 rounded-md px-4 py-2.5 text-sm font-semibold transition-colors whitespace-nowrap ${
               roleChoice === 'supplier'
                 ? 'bg-white text-slate-900 shadow-sm'
                 : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            <Building2 className="h-4 w-4" />
-            Spare-Parts Supplier
+            <Building2 className="h-4 w-4 shrink-0" />
+            {t('onboard.roleSupplier')}
           </button>
         </div>
 
@@ -177,25 +179,25 @@ export function OnboardingView({
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
                 <label className="block text-xs font-semibold text-slate-700">
-                  Company / Factory Name *
+                  {t('onboard.buyerCompany')}
                 </label>
                 <input
                   required
                   value={companyName}
                   onChange={(e) => setCompanyName(e.target.value)}
-                  placeholder="e.g. Bharat Precision Pvt Ltd"
+                  placeholder={t('onboard.buyerCompanyPlaceholder')}
                   className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                 />
               </div>
               <div>
                 <label className="block text-xs font-semibold text-slate-700">
-                  Contact Person *
+                  {t('onboard.contactPerson')}
                 </label>
                 <input
                   required
                   value={contactPerson}
                   onChange={(e) => setContactPerson(e.target.value)}
-                  placeholder="Maintenance Lead Name"
+                  placeholder={t('onboard.contactPersonPlaceholder')}
                   className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                 />
               </div>
@@ -203,20 +205,20 @@ export function OnboardingView({
 
             <div>
               <label className="block text-xs font-semibold text-slate-700">
-                Plant Address / Gate *
+                {t('onboard.plantAddress')}
               </label>
               <input
                 required
                 value={plantLocation}
                 onChange={(e) => setPlantLocation(e.target.value)}
-                placeholder="Plot / Sector / Industrial Estate"
+                placeholder={t('onboard.plantAddressPlaceholder')}
                 className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
               />
             </div>
 
             <div>
               <label className="block text-xs font-semibold text-slate-700">
-                Quick Industrial Zone Coordinates
+                {t('onboard.quickZones')}
               </label>
               <div className="mt-1.5 flex flex-wrap gap-2">
                 {HUB_PRESETS.map((p) => (
@@ -238,7 +240,9 @@ export function OnboardingView({
 
             <div className="grid gap-4 sm:grid-cols-3">
               <div>
-                <label className="block text-xs font-semibold text-slate-700">City *</label>
+                <label className="block text-xs font-semibold text-slate-700">
+                  {t('onboard.city')}
+                </label>
                 <input
                   required
                   value={buyerCity}
@@ -247,7 +251,9 @@ export function OnboardingView({
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700">Latitude *</label>
+                <label className="block text-xs font-semibold text-slate-700">
+                  {t('onboard.latitude')}
+                </label>
                 <input
                   required
                   type="number"
@@ -258,7 +264,9 @@ export function OnboardingView({
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700">Longitude *</label>
+                <label className="block text-xs font-semibold text-slate-700">
+                  {t('onboard.longitude')}
+                </label>
                 <input
                   required
                   type="number"
@@ -272,7 +280,7 @@ export function OnboardingView({
 
             <div>
               <label className="block text-xs font-semibold text-slate-700">
-                Default Estimated Hourly Downtime Loss (INR/hr, optional)
+                {t('onboard.defaultDowntimeLoss')}
               </label>
               <input
                 type="number"
@@ -287,61 +295,61 @@ export function OnboardingView({
               disabled={saving}
               className="rounded-lg bg-sky-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-sky-800 disabled:opacity-50"
             >
-              {saving ? 'Saving Profile...' : 'Complete Buyer Registration'}
+              {saving ? t('onboard.savingProfile') : t('onboard.completeBuyer')}
             </button>
           </form>
         ) : (
           <form onSubmit={handleSupplierSubmit} className="mt-6 space-y-4">
             <div className="rounded-lg border border-sky-200 bg-sky-50 px-4 py-3 text-xs text-sky-900">
-              Suppliers never upload complete inventory or expose private stock counts. Specify only your categories and general parts handled.
+              {t('onboard.supplierPrivacyNote')}
             </div>
 
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
                 <label className="block text-xs font-semibold text-slate-700">
-                  Business Name *
+                  {t('onboard.businessName')}
                 </label>
                 <input
                   required
                   value={businessName}
                   onChange={(e) => setBusinessName(e.target.value)}
-                  placeholder="e.g. Pimpri Industrial Bearings"
+                  placeholder={t('onboard.businessNamePlaceholder')}
                   className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                 />
               </div>
               <div>
                 <label className="block text-xs font-semibold text-slate-700">
-                  Business Type *
+                  {t('onboard.businessType')}
                 </label>
                 <select
                   value={businessType}
                   onChange={(e) => setBusinessType(e.target.value)}
                   className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
                 >
-                  <option value="Dealer">Dealer</option>
-                  <option value="Distributor">Authorized Distributor</option>
-                  <option value="Repair Shop">Industrial Repair Shop</option>
-                  <option value="Factory Surplus">Factory Surplus Desk</option>
+                  <option value="Dealer">{t('onboard.typeDealer')}</option>
+                  <option value="Distributor">{t('onboard.typeDistributor')}</option>
+                  <option value="Repair Shop">{t('onboard.typeRepairShop')}</option>
+                  <option value="Factory Surplus">{t('onboard.typeSurplus')}</option>
                 </select>
               </div>
             </div>
 
             <div>
               <label className="block text-xs font-semibold text-slate-700">
-                Pickup Counter / Shop Address *
+                {t('onboard.pickupAddress')}
               </label>
               <input
                 required
                 value={address}
                 onChange={(e) => setAddress(e.target.value)}
-                placeholder="Shop #, Market / MIDC Sector"
+                placeholder={t('onboard.pickupAddressPlaceholder')}
                 className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
               />
             </div>
 
             <div>
               <label className="block text-xs font-semibold text-slate-700">
-                Quick Industrial Zone Coordinates
+                {t('onboard.quickZones')}
               </label>
               <div className="mt-1.5 flex flex-wrap gap-2">
                 {HUB_PRESETS.map((p) => (
@@ -363,7 +371,9 @@ export function OnboardingView({
 
             <div className="grid gap-4 sm:grid-cols-3">
               <div>
-                <label className="block text-xs font-semibold text-slate-700">City *</label>
+                <label className="block text-xs font-semibold text-slate-700">
+                  {t('onboard.city')}
+                </label>
                 <input
                   required
                   value={supplierCity}
@@ -372,7 +382,9 @@ export function OnboardingView({
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700">Latitude *</label>
+                <label className="block text-xs font-semibold text-slate-700">
+                  {t('onboard.latitude')}
+                </label>
                 <input
                   required
                   type="number"
@@ -383,7 +395,9 @@ export function OnboardingView({
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700">Longitude *</label>
+                <label className="block text-xs font-semibold text-slate-700">
+                  {t('onboard.longitude')}
+                </label>
                 <input
                   required
                   type="number"
@@ -397,7 +411,7 @@ export function OnboardingView({
 
             <div>
               <label className="block text-xs font-semibold text-slate-700">
-                Product Categories Supplied *
+                {t('onboard.categoriesSupplied')}
               </label>
               <div className="mt-2 grid gap-2 sm:grid-cols-2">
                 {categories.map((cat) => (
@@ -419,13 +433,13 @@ export function OnboardingView({
 
             <div>
               <label className="block text-xs font-semibold text-slate-700">
-                General Brands & Part Families Handled
+                {t('onboard.generalParts')}
               </label>
               <textarea
                 rows={2}
                 value={generalPartsText}
                 onChange={(e) => setGeneralPartsText(e.target.value)}
-                placeholder="e.g. SKF, FAG, NTN ball bearings (6200–6310 series), Schneider contactors, Festo solenoid valves..."
+                placeholder={t('onboard.generalPartsPlaceholder')}
                 className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
               />
             </div>
@@ -433,7 +447,7 @@ export function OnboardingView({
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
                 <label className="block text-xs font-semibold text-slate-700">
-                  Max Alert Radius (km)
+                  {t('onboard.maxRadius')}
                 </label>
                 <input
                   type="number"
@@ -452,7 +466,7 @@ export function OnboardingView({
                     onChange={(e) => setNotifyInApp(e.target.checked)}
                     className="h-4 w-4 accent-sky-700"
                   />
-                  Receive targeted emergency requests
+                  {t('onboard.receiveAlerts')}
                 </label>
                 <label className="flex items-center gap-2">
                   <input
@@ -461,7 +475,7 @@ export function OnboardingView({
                     onChange={(e) => setNotifyHighUrgencyOnly(e.target.checked)}
                     className="h-4 w-4 accent-sky-700"
                   />
-                  High-urgency requests only (≤ 45 min deadline)
+                  {t('onboard.highUrgencyOnly')}
                 </label>
               </div>
             </div>
@@ -471,7 +485,7 @@ export function OnboardingView({
               disabled={saving}
               className="rounded-lg bg-sky-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-sky-800 disabled:opacity-50"
             >
-              {saving ? 'Saving Profile...' : 'Complete Supplier Registration'}
+              {saving ? t('onboard.savingProfile') : t('onboard.completeSupplier')}
             </button>
           </form>
         )}
