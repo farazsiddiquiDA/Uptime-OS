@@ -4,7 +4,7 @@ import { useLanguage } from '../lib/i18nContext';
 
 interface LandingPageProps {
   onGoogleSignIn: () => void;
-  onLaunchDemo: (role: 'buyer' | 'supplier' | 'admin') => void;
+  onLaunchDemo: (role: 'buyer' | 'supplier' | 'technician' | 'admin') => void;
   signingIn: boolean;
   authError: string | null;
 }
@@ -203,7 +203,7 @@ export function LandingPage({
               </div>
             </div>
 
-            <div className="mt-6 grid gap-4 md:grid-cols-3">
+            <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               <button
                 type="button"
                 onClick={() => onLaunchDemo('buyer')}
@@ -229,6 +229,20 @@ export function LandingPage({
                 </span>
                 <span className="mt-1 text-xs text-slate-600">
                   {t('landing.demoSupplierDesc')}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => onLaunchDemo('technician')}
+                className="flex flex-col items-start rounded-xl border border-slate-200 bg-slate-50 p-5 text-left hover:border-sky-600 hover:bg-sky-50/40 transition-colors"
+              >
+                <Wrench className="h-5 w-5 text-amber-700" />
+                <span className="mt-3 text-sm font-semibold text-slate-900">
+                  {t('landing.demoTechTitle')}
+                </span>
+                <span className="mt-1 text-xs text-slate-600">
+                  {t('landing.demoTechDesc')}
                 </span>
               </button>
 

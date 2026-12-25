@@ -14,16 +14,19 @@ import type {
   Category,
   ChatMessageItem,
   RequestBundle,
+  TechnicianRequestItem,
   TransactionItem,
 } from '../types/uptime';
 import {
   buildIndiaMartFallbackUrl,
   computeDowntimeCostEstimate,
+  isRequestEligibleForTechnician,
   type StructuredSpecs,
 } from '../lib/uptimeLogic';
 import { ParchiScanner } from './ParchiScanner';
 import { ChatPanel } from './ChatPanel';
 import { QrCodeDisplay } from './QrCodeDisplay';
+import { EmergencyTechnicianSection } from './EmergencyTechnicianSection';
 import { useLanguage } from '../lib/i18nContext';
 
 interface BuyerDashboardProps {
@@ -51,6 +54,15 @@ interface BuyerDashboardProps {
   ) => Promise<void>;
   onPurgeChat: (conversationId: number) => Promise<void>;
   onFetchRequestImage: (requestId: number) => Promise<string | null>;
+  technicianRequests: TechnicianRequestItem[];
+  onCreateTechRequest: (payload: {
+    linkedRequestId: number;
+    problemDescription: string;
+    factoryLocation: string;
+    imageMimeType: string | null;
+    imageDataBase64: string | null;
+  }) => Promise<void>;
+  onFetchTechImage: (techRequestId: number) => Promise<string | null>;
 }
 
 export function BuyerDashboard({
@@ -75,6 +87,9 @@ export function BuyerDashboard({
   onSendChatVoice,
   onPurgeChat,
   onFetchRequestImage,
+  technicianRequests,
+  onCreateTechRequest,
+  onFetchTechImage,
 }: BuyerDashboardProps) {
   const { t, tStatus } = useLanguage();
   const [tab, setTab] = useState<'requests' | 'new' | 'history'>('requests');
@@ -663,6 +678,42 @@ export function BuyerDashboard({
                     onAgreeCollection={onAgreeGatePass}
                   />
                 ))}
+
+                {/* Emergency Technician Fallback (only when expired w/ no offers or tech request exists) */}
+                {(() => {
+                  const linkedTechReqs = technicianRequests.filter(
+                    (tr) => tr.linkedRequestId === selected.request.id,
+                  );
+                  const latestTechReq = linkedTechReqs[0] ?? null;
+                  const eligibility = isRequestEligibleForTechnician({
+                    requestStatus: selected.request.status,
+                    expiresAtIso: selected.request.expiresAt,
+                    offers: selected.offers,
+                    existingTechRequests: linkedTechReqs,
+                  });
+                  return (
+                    <EmergencyTechnicianSection
+                      linkedRequestId={selected.request.id}
+                      linkedRequestCode={selected.request.requestCode}
+                      defaultFactoryLocation={
+                        selected.request.buyerLocationLabel || buyerLocationLabel
+                      }
+                      defaultDescriptionHint={
+                        selected.approvedSpecs
+                          ? `${selected.approvedSpecs.partName}${
+                              selected.approvedSpecs.partNumber
+                                ? ` (${selected.approvedSpecs.partNumber})`
+                                : ''
+                            } — ${selected.approvedSpecs.otherSpecs || ''}`.trim()
+                          : ''
+                      }
+                      isEligible={eligibility.eligible}
+                      latestTechRequest={latestTechReq}
+                      onSubmitTechRequest={onCreateTechRequest}
+                      onFetchTechImage={onFetchTechImage}
+                    />
+                  );
+                })()}
 
                 {/* Offers Comparison */}
                 <div className="rounded-xl border border-slate-200 bg-white">

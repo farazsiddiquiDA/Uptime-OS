@@ -1,4 +1,4 @@
-import { relations } from 'drizzle-orm';
+import { relations, sql } from 'drizzle-orm';
 import {
   boolean,
   doublePrecision,
@@ -15,7 +15,7 @@ export const users = pgTable('users', {
   uid: text('uid').notNull().unique(),
   email: text('email').notNull(),
   displayName: text('display_name').notNull().default(''),
-  role: text('role').notNull().default('buyer'), // 'buyer' | 'supplier' | 'admin'
+  role: text('role').notNull().default('buyer'), // 'buyer' | 'supplier' | 'technician' | 'admin'
   status: text('status').notNull().default('active'), // 'active' | 'suspended' | 'flagged'
   createdAt: timestamp('created_at').defaultNow().notNull(),
   updatedAt: timestamp('updated_at').defaultNow().notNull(),
@@ -362,11 +362,85 @@ export const auditLogs = pgTable('audit_logs', {
   createdAt: timestamp('created_at').defaultNow().notNull(),
 });
 
+export const technicianProfiles = pgTable('technician_profiles', {
+  id: serial('id').primaryKey(),
+  userId: integer('user_id')
+    .references(() => users.id, { onDelete: 'cascade' })
+    .notNull()
+    .unique(),
+  fullName: text('full_name').notNull(),
+  specialty: text('specialty').notNull(),
+  city: text('city').notNull(),
+  phone: text('phone'),
+  isAvailable: boolean('is_available').notNull().default(true),
+  // Never auto-verified on onboarding; explicit unverified label shown until verified
+  isVerified: boolean('is_verified').notNull().default(false),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+});
+
+export const technicianRequests = pgTable(
+  'technician_requests',
+  {
+    id: serial('id').primaryKey(),
+    requestCode: text('request_code').notNull().unique(),
+    linkedRequestId: integer('linked_request_id')
+      .references(() => requests.id, { onDelete: 'cascade' })
+      .notNull(),
+    buyerId: integer('buyer_id')
+      .references(() => users.id, { onDelete: 'cascade' })
+      .notNull(),
+    problemDescription: text('problem_description').notNull(),
+    factoryLocation: text('factory_location').notNull(),
+    imageMimeType: text('image_mime_type'),
+    imageDataBase64: text('image_data_base64'),
+    status: text('status').notNull().default('open'), // 'open' | 'accepted' | 'all_rejected' | 'cancelled'
+    acceptedTechnicianProfileId: integer('accepted_technician_profile_id').references(
+      () => technicianProfiles.id,
+      { onDelete: 'set null' },
+    ),
+    etaMinutes: integer('eta_minutes'),
+    technicianPhone: text('technician_phone'),
+    technicianNote: text('technician_note'),
+    acceptedAt: timestamp('accepted_at'),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+    updatedAt: timestamp('updated_at').defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex('tech_req_active_linked_req_idx')
+      .on(table.linkedRequestId)
+      .where(sql`${table.status} IN ('open', 'accepted')`),
+  ],
+);
+
+export const technicianRequestRejections = pgTable(
+  'technician_request_rejections',
+  {
+    id: serial('id').primaryKey(),
+    technicianRequestId: integer('technician_request_id')
+      .references(() => technicianRequests.id, { onDelete: 'cascade' })
+      .notNull(),
+    technicianProfileId: integer('technician_profile_id')
+      .references(() => technicianProfiles.id, { onDelete: 'cascade' })
+      .notNull(),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex('tech_req_rejection_unique_idx').on(
+      table.technicianRequestId,
+      table.technicianProfileId,
+    ),
+  ],
+);
+
 export const usersRelations = relations(users, ({ one, many }) => ({
   buyerProfile: one(buyerProfiles, { fields: [users.id], references: [buyerProfiles.userId] }),
   supplierProfile: one(supplierProfiles, {
     fields: [users.id],
     references: [supplierProfiles.userId],
+  }),
+  technicianProfile: one(technicianProfiles, {
+    fields: [users.id],
+    references: [technicianProfiles.userId],
   }),
   requests: many(requests),
 }));

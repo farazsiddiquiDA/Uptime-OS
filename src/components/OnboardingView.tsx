@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Building2, Factory } from 'lucide-react';
+import { AlertTriangle, Building2, Factory, Wrench } from 'lucide-react';
 import type { Category } from '../types/uptime';
 import { useLanguage } from '../lib/i18nContext';
 
@@ -29,6 +29,13 @@ interface OnboardingViewProps {
     notifyHighUrgencyOnly: boolean;
     maxAlertRadiusKm: number;
   }) => Promise<void>;
+  onSaveTechnician: (data: {
+    fullName: string;
+    specialty: string;
+    city: string;
+    phone: string;
+    isAvailable: boolean;
+  }) => Promise<void>;
 }
 
 const HUB_PRESETS = [
@@ -44,9 +51,10 @@ export function OnboardingView({
   categories,
   onSaveBuyer,
   onSaveSupplier,
+  onSaveTechnician,
 }: OnboardingViewProps) {
   const { t } = useLanguage();
-  const [roleChoice, setRoleChoice] = useState<'buyer' | 'supplier'>('buyer');
+  const [roleChoice, setRoleChoice] = useState<'buyer' | 'supplier' | 'technician'>('buyer');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -73,6 +81,13 @@ export function OnboardingView({
   const [notifyInApp, setNotifyInApp] = useState(true);
   const [notifyHighUrgencyOnly, setNotifyHighUrgencyOnly] = useState(false);
   const [maxAlertRadiusKm, setMaxAlertRadiusKm] = useState('30');
+
+  // Technician form state (always self-registered as unverified)
+  const [techFullName, setTechFullName] = useState(userDisplayName || '');
+  const [techSpecialty, setTechSpecialty] = useState('');
+  const [techCity, setTechCity] = useState('Pune');
+  const [techPhone, setTechPhone] = useState('');
+  const [techAvailable, setTechAvailable] = useState(true);
 
   const toggleCategory = (id: number) => {
     setSelectedCatIds((prev) =>
@@ -130,6 +145,25 @@ export function OnboardingView({
     }
   };
 
+  const handleTechnicianSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setSaving(true);
+    try {
+      await onSaveTechnician({
+        fullName: techFullName,
+        specialty: techSpecialty,
+        city: techCity,
+        phone: techPhone,
+        isAvailable: techAvailable,
+      });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t('onboard.errSaveTech'));
+    } finally {
+      setSaving(false);
+    }
+  };
+
   return (
     <div className="mx-auto max-w-3xl px-4 py-8 sm:px-6 sm:py-10">
       <div className="rounded-xl border border-slate-200 bg-white p-6 sm:p-8">
@@ -141,11 +175,11 @@ export function OnboardingView({
         </h1>
         <p className="mt-1 text-sm text-slate-600">{t('onboard.subtitle')}</p>
 
-        <div className="mt-6 grid grid-cols-1 gap-2 rounded-lg bg-slate-100 p-1 sm:grid-cols-2 sm:gap-3">
+        <div className="mt-6 grid grid-cols-1 gap-2 rounded-lg bg-slate-100 p-1 sm:grid-cols-3 sm:gap-2">
           <button
             type="button"
             onClick={() => setRoleChoice('buyer')}
-            className={`flex items-center justify-center gap-2 rounded-md px-4 py-2.5 text-sm font-semibold transition-colors whitespace-nowrap ${
+            className={`flex items-center justify-center gap-2 rounded-md px-3 py-2.5 text-xs font-semibold transition-colors whitespace-nowrap sm:text-sm ${
               roleChoice === 'buyer'
                 ? 'bg-white text-slate-900 shadow-sm'
                 : 'text-slate-600 hover:text-slate-900'
@@ -157,7 +191,7 @@ export function OnboardingView({
           <button
             type="button"
             onClick={() => setRoleChoice('supplier')}
-            className={`flex items-center justify-center gap-2 rounded-md px-4 py-2.5 text-sm font-semibold transition-colors whitespace-nowrap ${
+            className={`flex items-center justify-center gap-2 rounded-md px-3 py-2.5 text-xs font-semibold transition-colors whitespace-nowrap sm:text-sm ${
               roleChoice === 'supplier'
                 ? 'bg-white text-slate-900 shadow-sm'
                 : 'text-slate-600 hover:text-slate-900'
@@ -165,6 +199,18 @@ export function OnboardingView({
           >
             <Building2 className="h-4 w-4 shrink-0" />
             {t('onboard.roleSupplier')}
+          </button>
+          <button
+            type="button"
+            onClick={() => setRoleChoice('technician')}
+            className={`flex items-center justify-center gap-2 rounded-md px-3 py-2.5 text-xs font-semibold transition-colors whitespace-nowrap sm:text-sm ${
+              roleChoice === 'technician'
+                ? 'bg-white text-slate-900 shadow-sm'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            <Wrench className="h-4 w-4 shrink-0" />
+            {t('onboard.roleTechnician')}
           </button>
         </div>
 
@@ -486,6 +532,93 @@ export function OnboardingView({
               className="rounded-lg bg-sky-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-sky-800 disabled:opacity-50"
             >
               {saving ? t('onboard.savingProfile') : t('onboard.completeSupplier')}
+            </button>
+          </form>
+        )}
+
+        {roleChoice === 'technician' && (
+          <form onSubmit={handleTechnicianSubmit} className="mt-6 space-y-4">
+            <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900 flex items-start gap-2">
+              <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5 text-amber-700" />
+              <span>{t('onboard.techUnverifiedNote')}</span>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700">
+                  {t('onboard.techFullName')}
+                </label>
+                <input
+                  required
+                  type="text"
+                  maxLength={120}
+                  value={techFullName}
+                  onChange={(e) => setTechFullName(e.target.value)}
+                  placeholder={t('onboard.techFullNamePh')}
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700">
+                  {t('onboard.techCity')}
+                </label>
+                <input
+                  required
+                  type="text"
+                  maxLength={80}
+                  value={techCity}
+                  onChange={(e) => setTechCity(e.target.value)}
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                />
+              </div>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700">
+                  {t('onboard.techSpecialty')}
+                </label>
+                <input
+                  required
+                  type="text"
+                  maxLength={160}
+                  value={techSpecialty}
+                  onChange={(e) => setTechSpecialty(e.target.value)}
+                  placeholder={t('onboard.techSpecialtyPh')}
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700">
+                  {t('onboard.techPhone')}
+                </label>
+                <input
+                  type="text"
+                  maxLength={30}
+                  value={techPhone}
+                  onChange={(e) => setTechPhone(e.target.value)}
+                  placeholder={t('onboard.techPhonePh')}
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                />
+              </div>
+            </div>
+
+            <label className="flex items-center gap-2 text-xs text-slate-700">
+              <input
+                type="checkbox"
+                checked={techAvailable}
+                onChange={(e) => setTechAvailable(e.target.checked)}
+                className="h-4 w-4 accent-sky-700"
+              />
+              {t('onboard.techAvailable')}
+            </label>
+
+            <button
+              type="submit"
+              disabled={saving}
+              className="rounded-lg bg-sky-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-sky-800 disabled:opacity-50"
+            >
+              {saving ? t('onboard.savingProfile') : t('onboard.techSubmit')}
             </button>
           </form>
         )}

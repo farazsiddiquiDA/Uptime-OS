@@ -18,6 +18,9 @@ import {
   supplierNotifications,
   supplierProfiles,
   supplierResponses,
+  technicianProfiles,
+  technicianRequestRejections,
+  technicianRequests,
   transactions,
   users,
   voiceAttachments,
@@ -27,9 +30,13 @@ import {
   computeSupplierTrustScore,
   evaluateGatePassVerification,
   hashVerificationSecret,
+  isRequestEligibleForTechnician,
   rankAndFilterSuppliers,
+  shouldTransitionToAllRejected,
   type StructuredSpecs,
   validateOfferSubmission,
+  validateTechnicianAcceptInput,
+  validateTechnicianImageBase64,
   validateVoiceDuration,
 } from '../lib/uptimeLogic.ts';
 
@@ -177,12 +184,18 @@ export async function getUserFullState(userId: number) {
       supplierCategoryIds = catRows.map((c) => c.categoryId);
     }
 
+    const [technicianProfile] = await db
+      .select()
+      .from(technicianProfiles)
+      .where(eq(technicianProfiles.userId, userId));
+
     return {
       user,
       buyerProfile: buyerProfile ?? null,
       supplierProfile: supplierProfile
         ? { ...supplierProfile, categoryIds: supplierCategoryIds }
         : null,
+      technicianProfile: technicianProfile ?? null,
     };
   } catch (error) {
     wrapDbError('getUserFullState', error);
@@ -1713,3 +1726,485 @@ export async function getAdminOverview() {
     wrapDbError('getAdminOverview', error);
   }
 }
+
+export class HttpAppError extends Error {
+  status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
+
+function isPgUniqueViolation(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false;
+  const e = error as { code?: string; cause?: { code?: string } };
+  return e.code === '23505' || e.cause?.code === '23505';
+}
+
+export async function upsertTechnicianProfile(
+  userId: number,
+  input: {
+    fullName: string;
+    specialty: string;
+    city: string;
+    phone?: string | null;
+    isAvailable?: boolean;
+  },
+) {
+  try {
+    const [currentUser] = await db.select().from(users).where(eq(users.id, userId));
+    if (currentUser && currentUser.role !== 'admin') {
+      await db
+        .update(users)
+        .set({ role: 'technician', updatedAt: new Date() })
+        .where(eq(users.id, userId));
+    }
+
+    const cleanPhone = input.phone?.trim() ? input.phone.trim().slice(0, 30) : null;
+    // Onboarding never auto-verifies professional credentials; isVerified is omitted on update too
+    const [profile] = await db
+      .insert(technicianProfiles)
+      .values({
+        userId,
+        fullName: input.fullName.trim().slice(0, 120),
+        specialty: input.specialty.trim().slice(0, 160),
+        city: input.city.trim().slice(0, 80),
+        phone: cleanPhone,
+        isAvailable: input.isAvailable !== false,
+        isVerified: false,
+      })
+      .onConflictDoUpdate({
+        target: technicianProfiles.userId,
+        set: {
+          fullName: input.fullName.trim().slice(0, 120),
+          specialty: input.specialty.trim().slice(0, 160),
+          city: input.city.trim().slice(0, 80),
+          phone: cleanPhone,
+          isAvailable: input.isAvailable !== false,
+        },
+      })
+      .returning();
+
+    await logAuditEvent({
+      actorUserId: userId,
+      actorRole: 'technician',
+      action: 'TECHNICIAN_PROFILE_SAVED',
+      entityType: 'technician_profile',
+      entityId: profile.id,
+      details: { isVerified: profile.isVerified },
+    });
+
+    return profile;
+  } catch (error) {
+    wrapDbError('upsertTechnicianProfile', error);
+  }
+}
+
+async function hydrateTechnicianRequests(
+  rows: (typeof technicianRequests.$inferSelect)[],
+  viewerTechProfileId?: number,
+) {
+  if (rows.length === 0) return [];
+  const techIds = Array.from(
+    new Set(
+      rows
+        .map((r) => r.acceptedTechnicianProfileId)
+        .filter((id): id is number => id !== null && id !== undefined),
+    ),
+  );
+  const linkedReqIds = Array.from(new Set(rows.map((r) => r.linkedRequestId)));
+  const trIds = rows.map((r) => r.id);
+
+  const [techRows, reqRows, specRows, rejectionRows] = await Promise.all([
+    techIds.length > 0
+      ? db.select().from(technicianProfiles).where(inArray(technicianProfiles.id, techIds))
+      : Promise.resolve([]),
+    linkedReqIds.length > 0
+      ? db
+          .select({
+            id: requests.id,
+            requestCode: requests.requestCode,
+          })
+          .from(requests)
+          .where(inArray(requests.id, linkedReqIds))
+      : Promise.resolve([]),
+    linkedReqIds.length > 0
+      ? db
+          .select({
+            requestId: approvedSpecifications.requestId,
+            partName: approvedSpecifications.partName,
+            partNumber: approvedSpecifications.partNumber,
+          })
+          .from(approvedSpecifications)
+          .where(inArray(approvedSpecifications.requestId, linkedReqIds))
+      : Promise.resolve([]),
+    db
+      .select()
+      .from(technicianRequestRejections)
+      .where(inArray(technicianRequestRejections.technicianRequestId, trIds)),
+  ]);
+
+  const techMap = new Map(techRows.map((t) => [t.id, t]));
+  const reqMap = new Map(reqRows.map((r) => [r.id, r]));
+  const specMap = new Map(specRows.map((s) => [s.requestId, s]));
+  const rejCountMap = new Map<number, number>();
+  const myRejSet = new Set<number>();
+
+  for (const rej of rejectionRows) {
+    rejCountMap.set(rej.technicianRequestId, (rejCountMap.get(rej.technicianRequestId) ?? 0) + 1);
+    if (viewerTechProfileId && rej.technicianProfileId === viewerTechProfileId) {
+      myRejSet.add(rej.technicianRequestId);
+    }
+  }
+
+  return rows.map((r) => {
+    const tech = r.acceptedTechnicianProfileId
+      ? techMap.get(r.acceptedTechnicianProfileId) ?? null
+      : null;
+    const linked = reqMap.get(r.linkedRequestId) ?? null;
+    const spec = specMap.get(r.linkedRequestId) ?? null;
+    return {
+      id: r.id,
+      requestCode: r.requestCode,
+      linkedRequestId: r.linkedRequestId,
+      linkedRequestCode: linked?.requestCode ?? null,
+      linkedPartName: spec?.partName ?? null,
+      linkedPartNumber: spec?.partNumber ?? null,
+      buyerId: r.buyerId,
+      problemDescription: r.problemDescription,
+      factoryLocation: r.factoryLocation,
+      hasImage: Boolean(r.imageDataBase64 && r.imageMimeType),
+      status: r.status as 'open' | 'accepted' | 'all_rejected' | 'cancelled',
+      acceptedTechnicianProfileId: r.acceptedTechnicianProfileId,
+      acceptedTechnician: tech
+        ? {
+            id: tech.id,
+            fullName: tech.fullName,
+            specialty: tech.specialty,
+            city: tech.city,
+            phone: tech.phone,
+            isVerified: tech.isVerified,
+          }
+        : null,
+      etaMinutes: r.etaMinutes,
+      technicianPhone: r.technicianPhone,
+      technicianNote: r.technicianNote,
+      acceptedAt: r.acceptedAt ? r.acceptedAt.toISOString() : null,
+      rejectedByMe: myRejSet.has(r.id),
+      rejectionCount: rejCountMap.get(r.id) ?? 0,
+      createdAt: r.createdAt.toISOString(),
+      updatedAt: r.updatedAt.toISOString(),
+    };
+  });
+}
+
+export async function createTechnicianRequest(params: {
+  linkedRequestId: number;
+  buyerUserId: number;
+  actorRole: string;
+  problemDescription: string;
+  factoryLocation: string;
+  imageMimeType?: string | null;
+  imageDataBase64?: string | null;
+}) {
+  const description = params.problemDescription.trim();
+  const location = params.factoryLocation.trim();
+  if (!description || description.length > 1000) {
+    throw new HttpAppError(400, 'Machine/problem description is required (max 1000 characters).');
+  }
+  if (!location || location.length > 300) {
+    throw new HttpAppError(400, 'Factory location is required (max 300 characters).');
+  }
+
+  // Authoritative server-side image MIME, Base64, and decoded 4 MB byte validation
+  const imgCheck = validateTechnicianImageBase64({
+    mimeType: params.imageMimeType,
+    base64Data: params.imageDataBase64,
+  });
+  if (!imgCheck.ok) {
+    throw new HttpAppError(imgCheck.status, imgCheck.error);
+  }
+
+  const [linkedReq] = await db
+    .select()
+    .from(requests)
+    .where(eq(requests.id, params.linkedRequestId));
+  if (!linkedReq) {
+    throw new HttpAppError(404, 'Linked spare-part request not found.');
+  }
+  if (linkedReq.buyerId !== params.buyerUserId && params.actorRole !== 'admin') {
+    throw new HttpAppError(403, 'You are not authorized to request a technician for this item.');
+  }
+
+  const [reqOffers, existingTrs] = await Promise.all([
+    db.select({ status: offers.status }).from(offers).where(eq(offers.requestId, linkedReq.id)),
+    db
+      .select({ status: technicianRequests.status })
+      .from(technicianRequests)
+      .where(eq(technicianRequests.linkedRequestId, linkedReq.id)),
+  ]);
+
+  const eligibility = isRequestEligibleForTechnician({
+    requestStatus: linkedReq.status,
+    expiresAtIso: linkedReq.expiresAt.toISOString(),
+    offers: reqOffers,
+    existingTechRequests: existingTrs,
+  });
+
+  if (eligibility.hasActiveTechRequest) {
+    throw new HttpAppError(
+      409,
+      'An active emergency technician request already exists for this spare-part request.',
+    );
+  }
+  if (!eligibility.isExpiredNoOffers) {
+    throw new HttpAppError(
+      400,
+      'Emergency technician requests are only available after a spare-part search expires with no confirmed offers.',
+    );
+  }
+
+  const code = `TECH-${new Date().getFullYear()}-${Math.floor(10000 + Math.random() * 90000)}`;
+  try {
+    const [inserted] = await db
+      .insert(technicianRequests)
+      .values({
+        requestCode: code,
+        linkedRequestId: linkedReq.id,
+        buyerId: linkedReq.buyerId,
+        problemDescription: description,
+        factoryLocation: location,
+        imageMimeType: imgCheck.hasImage ? imgCheck.mimeType : null,
+        imageDataBase64: imgCheck.hasImage ? imgCheck.cleanBase64 : null,
+        status: 'open',
+      })
+      .returning();
+
+    await logAuditEvent({
+      actorUserId: params.buyerUserId,
+      actorRole: params.actorRole,
+      action: 'TECH_REQUEST_CREATED',
+      entityType: 'technician_request',
+      entityId: inserted.requestCode,
+      details: { linkedRequestId: linkedReq.id, hasImage: imgCheck.hasImage },
+    });
+
+    const [hydrated] = await hydrateTechnicianRequests([inserted]);
+    return hydrated;
+  } catch (error) {
+    if (isPgUniqueViolation(error)) {
+      throw new HttpAppError(
+        409,
+        'An active emergency technician request already exists for this spare-part request.',
+      );
+    }
+    wrapDbError('createTechnicianRequest', error);
+  }
+}
+
+export async function listBuyerTechnicianRequests(buyerUserId: number, role: string) {
+  try {
+    const rows =
+      role === 'admin'
+        ? await db.select().from(technicianRequests).orderBy(desc(technicianRequests.createdAt))
+        : await db
+            .select()
+            .from(technicianRequests)
+            .where(eq(technicianRequests.buyerId, buyerUserId))
+            .orderBy(desc(technicianRequests.createdAt));
+    return await hydrateTechnicianRequests(rows);
+  } catch (error) {
+    wrapDbError('listBuyerTechnicianRequests', error);
+  }
+}
+
+export async function listTechnicianDashboardRequests(technicianProfileId: number) {
+  try {
+    const rows = await db
+      .select()
+      .from(technicianRequests)
+      .orderBy(desc(technicianRequests.createdAt));
+    const hydrated = await hydrateTechnicianRequests(rows, technicianProfileId);
+
+    const open = hydrated.filter((r) => r.status === 'open' && !r.rejectedByMe);
+    const accepted = hydrated.filter(
+      (r) => r.status === 'accepted' && r.acceptedTechnicianProfileId === technicianProfileId,
+    );
+    const rejected = hydrated.filter((r) => r.rejectedByMe);
+    return { open, accepted, rejected };
+  } catch (error) {
+    wrapDbError('listTechnicianDashboardRequests', error);
+  }
+}
+
+export async function getAuthorizedTechnicianRequestImage(
+  techRequestId: number,
+  userId: number,
+  role: string,
+) {
+  const [row] = await db
+    .select({
+      id: technicianRequests.id,
+      buyerId: technicianRequests.buyerId,
+      imageMimeType: technicianRequests.imageMimeType,
+      imageDataBase64: technicianRequests.imageDataBase64,
+    })
+    .from(technicianRequests)
+    .where(eq(technicianRequests.id, techRequestId));
+
+  if (!row || !row.imageDataBase64 || !row.imageMimeType) return null;
+
+  const isAllowed =
+    role === 'admin' || row.buyerId === userId || role === 'technician';
+  if (!isAllowed) {
+    throw new HttpAppError(403, 'Not authorized to view this image.');
+  }
+  return { mimeType: row.imageMimeType, base64Data: row.imageDataBase64 };
+}
+
+export async function acceptTechnicianRequest(params: {
+  techRequestId: number;
+  technicianProfileId: number;
+  actorUserId: number;
+  etaMinutes: unknown;
+  phone?: unknown;
+  note?: unknown;
+}) {
+  const valid = validateTechnicianAcceptInput({
+    etaMinutes: params.etaMinutes,
+    phone: params.phone,
+    note: params.note,
+  });
+  if (!valid.ok) {
+    throw new HttpAppError(400, valid.error);
+  }
+
+  return await db.transaction(async (tx) => {
+    const [updated] = await tx
+      .update(technicianRequests)
+      .set({
+        status: 'accepted',
+        acceptedTechnicianProfileId: params.technicianProfileId,
+        etaMinutes: valid.etaMinutes,
+        technicianPhone: valid.phone,
+        technicianNote: valid.note,
+        acceptedAt: new Date(),
+        updatedAt: new Date(),
+      })
+      .where(
+        and(eq(technicianRequests.id, params.techRequestId), eq(technicianRequests.status, 'open')),
+      )
+      .returning();
+
+    if (!updated) {
+      const [existing] = await tx
+        .select({ status: technicianRequests.status })
+        .from(technicianRequests)
+        .where(eq(technicianRequests.id, params.techRequestId));
+      if (!existing) {
+        throw new HttpAppError(404, 'Emergency technician request not found.');
+      }
+      throw new HttpAppError(
+        409,
+        `This request is already ${existing.status} and cannot be accepted.`,
+      );
+    }
+
+    await tx.insert(auditLogs).values({
+      actorUserId: params.actorUserId,
+      actorRole: 'technician',
+      action: 'TECH_REQUEST_ACCEPTED',
+      entityType: 'technician_request',
+      entityId: updated.requestCode,
+      detailsJson: JSON.stringify({
+        technicianProfileId: params.technicianProfileId,
+        etaMinutes: valid.etaMinutes,
+      }),
+    });
+
+    const [hydrated] = await hydrateTechnicianRequests([updated], params.technicianProfileId);
+    return hydrated;
+  });
+}
+
+export async function rejectTechnicianRequest(params: {
+  techRequestId: number;
+  technicianProfileId: number;
+  actorUserId: number;
+}) {
+  return await db.transaction(async (tx) => {
+    const [existing] = await tx
+      .select()
+      .from(technicianRequests)
+      .where(eq(technicianRequests.id, params.techRequestId));
+    if (!existing) {
+      throw new HttpAppError(404, 'Emergency technician request not found.');
+    }
+    if (existing.status !== 'open') {
+      throw new HttpAppError(
+        409,
+        `This request is already ${existing.status} and can no longer be rejected.`,
+      );
+    }
+
+    await tx
+      .insert(technicianRequestRejections)
+      .values({
+        technicianRequestId: existing.id,
+        technicianProfileId: params.technicianProfileId,
+      })
+      .onConflictDoNothing();
+
+    const [eligibleRow] = await tx
+      .select({ count: sql<number>`count(*)::int` })
+      .from(technicianProfiles)
+      .innerJoin(users, eq(technicianProfiles.userId, users.id))
+      .where(and(eq(technicianProfiles.isAvailable, true), sql`${users.status} <> 'suspended'`));
+
+    const [rejRow] = await tx
+      .select({ count: sql<number>`count(*)::int` })
+      .from(technicianRequestRejections)
+      .where(eq(technicianRequestRejections.technicianRequestId, existing.id));
+
+    const activeEligibleTechnicianCount = eligibleRow?.count ?? 0;
+    const rejectionCount = rejRow?.count ?? 0;
+    let finalRow = existing;
+    let transitionedToAllRejected = false;
+
+    if (
+      shouldTransitionToAllRejected({
+        activeEligibleTechnicianCount,
+        rejectionCount,
+      })
+    ) {
+      const [updated] = await tx
+        .update(technicianRequests)
+        .set({ status: 'all_rejected', updatedAt: new Date() })
+        .where(
+          and(eq(technicianRequests.id, existing.id), eq(technicianRequests.status, 'open')),
+        )
+        .returning();
+      if (updated) {
+        finalRow = updated;
+        transitionedToAllRejected = true;
+      }
+    }
+
+    await tx.insert(auditLogs).values({
+      actorUserId: params.actorUserId,
+      actorRole: 'technician',
+      action: transitionedToAllRejected ? 'TECH_REQUEST_ALL_REJECTED' : 'TECH_REQUEST_REJECTED',
+      entityType: 'technician_request',
+      entityId: existing.requestCode,
+      detailsJson: JSON.stringify({
+        technicianProfileId: params.technicianProfileId,
+        rejectionCount,
+        activeEligibleTechnicianCount,
+      }),
+    });
+
+    const [hydrated] = await hydrateTechnicianRequests([finalRow], params.technicianProfileId);
+    return { request: hydrated, transitionedToAllRejected };
+  });
+}
+

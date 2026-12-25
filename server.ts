@@ -9,24 +9,31 @@ import { requireAuth, type AuthRequest } from './src/middleware/auth.ts';
 import { db } from './src/db/index.ts';
 import { requests, sparePartCategories, supplierProfiles, users } from './src/db/schema.ts';
 import {
+  acceptTechnicianRequest,
   agreeGatePassCollection,
   buyerUpdateApprovedSpecs,
   createBuyerRequest,
+  createTechnicianRequest,
   ensureSeedCategories,
   expandMatchingWave2,
   getAdminOverview,
   getAuthorizedRequestImage,
+  getAuthorizedTechnicianRequestImage,
   getOrCreateAuthorizedConversation,
   getOrCreateUser,
   getTrustScoreForSupplier,
   getUserFullState,
+  HttpAppError,
   listAuthorizedMessages,
   listBuyerRequests,
+  listBuyerTechnicianRequests,
   listSupplierRequests,
+  listTechnicianDashboardRequests,
   listTransactionsForUser,
   logAuditEvent,
   markRequestViewedBySupplier,
   purgeConversationData,
+  rejectTechnicianRequest,
   selectOfferForReservation,
   sendAuthorizedMessage,
   submitSupplierOffer,
@@ -34,6 +41,7 @@ import {
   supplierConfirmOrFailReservation,
   upsertBuyerProfile,
   upsertSupplierProfile,
+  upsertTechnicianProfile,
   verifyGatePassAndCompleteTransaction,
 } from './src/db/queries.ts';
 
@@ -793,6 +801,231 @@ async function startServer() {
       res.status(400).json({ error: msg });
     }
   });
+
+  // Save Technician Profile (never auto-verifies credentials)
+  app.post('/api/profiles/technician', requireAuth, attachDbUser, async (req: AuthRequest, res) => {
+    try {
+      const { fullName, specialty, city, phone, isAvailable } = req.body ?? {};
+      if (!fullName?.trim() || !specialty?.trim() || !city?.trim()) {
+        res.status(400).json({ error: 'Full name, specialty, and city are required.' });
+        return;
+      }
+      const profile = await upsertTechnicianProfile(req.dbUser!.id, {
+        fullName: String(fullName),
+        specialty: String(specialty),
+        city: String(city),
+        phone: typeof phone === 'string' ? phone : null,
+        isAvailable: isAvailable !== false,
+      });
+      res.json({ profile });
+    } catch (error) {
+      if (error instanceof HttpAppError) {
+        res.status(error.status).json({ error: error.message });
+        return;
+      }
+      const msg = error instanceof Error ? error.message : 'Failed to save technician profile';
+      res.status(500).json({ error: msg });
+    }
+  });
+
+  // Buyer: Create Emergency Technician Request (only when expired with zero confirmed offers)
+  app.post('/api/technician-requests', requireAuth, attachDbUser, async (req: AuthRequest, res) => {
+    try {
+      if (req.dbUser!.role !== 'buyer' && req.dbUser!.role !== 'admin') {
+        res.status(403).json({ error: 'Buyer role required to request an emergency technician.' });
+        return;
+      }
+      const {
+        linkedRequestId,
+        problemDescription,
+        factoryLocation,
+        imageMimeType,
+        imageDataBase64,
+      } = req.body ?? {};
+      const parsedLinkedId = Number(linkedRequestId);
+      if (!Number.isInteger(parsedLinkedId) || parsedLinkedId <= 0) {
+        res.status(400).json({ error: 'A valid linked spare-part request ID is required.' });
+        return;
+      }
+      const created = await createTechnicianRequest({
+        linkedRequestId: parsedLinkedId,
+        buyerUserId: req.dbUser!.id,
+        actorRole: req.dbUser!.role,
+        problemDescription: String(problemDescription ?? ''),
+        factoryLocation: String(factoryLocation ?? ''),
+        imageMimeType: typeof imageMimeType === 'string' ? imageMimeType : null,
+        imageDataBase64: typeof imageDataBase64 === 'string' ? imageDataBase64 : null,
+      });
+      res.status(201).json({ technicianRequest: created });
+    } catch (error) {
+      if (error instanceof HttpAppError) {
+        res.status(error.status).json({ error: error.message });
+        return;
+      }
+      const msg = error instanceof Error ? error.message : 'Failed to create technician request';
+      res.status(500).json({ error: msg });
+    }
+  });
+
+  // Buyer: List own Emergency Technician Requests
+  app.get(
+    '/api/technician-requests/mine',
+    requireAuth,
+    attachDbUser,
+    async (req: AuthRequest, res) => {
+      try {
+        if (req.dbUser!.role !== 'buyer' && req.dbUser!.role !== 'admin') {
+          res.status(403).json({ error: 'Buyer role required.' });
+          return;
+        }
+        const list = await listBuyerTechnicianRequests(req.dbUser!.id, req.dbUser!.role);
+        res.json({ technicianRequests: list });
+      } catch (error) {
+        const msg = error instanceof Error ? error.message : 'Failed to load technician requests';
+        res.status(500).json({ error: msg });
+      }
+    },
+  );
+
+  // Technician: List open, accepted, and rejected jobs (authenticated technicians only)
+  app.get('/api/technician/requests', requireAuth, attachDbUser, async (req: AuthRequest, res) => {
+    try {
+      if (req.dbUser!.role !== 'technician') {
+        res.status(403).json({ error: 'Authenticated technician role required.' });
+        return;
+      }
+      const state = await getUserFullState(req.dbUser!.id);
+      if (!state?.technicianProfile) {
+        res.status(403).json({ error: 'Complete your technician profile first.' });
+        return;
+      }
+      const queues = await listTechnicianDashboardRequests(state.technicianProfile.id);
+      res.json(queues);
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : 'Failed to load technician queue';
+      res.status(500).json({ error: msg });
+    }
+  });
+
+  // Authorized image read for optional technician request photo
+  app.get(
+    '/api/technician-requests/:id/image',
+    requireAuth,
+    attachDbUser,
+    async (req: AuthRequest, res) => {
+      try {
+        const id = Number(req.params.id);
+        if (!Number.isInteger(id) || id <= 0) {
+          res.status(400).json({ error: 'Invalid request ID.' });
+          return;
+        }
+        if (req.dbUser!.role === 'technician') {
+          const state = await getUserFullState(req.dbUser!.id);
+          if (!state?.technicianProfile) {
+            res.status(403).json({ error: 'Complete your technician profile first.' });
+            return;
+          }
+        }
+        const img = await getAuthorizedTechnicianRequestImage(
+          id,
+          req.dbUser!.id,
+          req.dbUser!.role,
+        );
+        if (!img) {
+          res.status(404).json({ error: 'Image not found.' });
+          return;
+        }
+        res.json(img);
+      } catch (error) {
+        if (error instanceof HttpAppError) {
+          res.status(error.status).json({ error: error.message });
+          return;
+        }
+        const msg = error instanceof Error ? error.message : 'Failed to load image';
+        res.status(500).json({ error: msg });
+      }
+    },
+  );
+
+  // Technician: Atomically accept an open request with required ETA + optional phone/note
+  app.post(
+    '/api/technician/requests/:id/accept',
+    requireAuth,
+    attachDbUser,
+    async (req: AuthRequest, res) => {
+      try {
+        if (req.dbUser!.role !== 'technician') {
+          res.status(403).json({ error: 'Authenticated technician role required.' });
+          return;
+        }
+        const state = await getUserFullState(req.dbUser!.id);
+        if (!state?.technicianProfile) {
+          res.status(403).json({ error: 'Complete your technician profile first.' });
+          return;
+        }
+        const id = Number(req.params.id);
+        if (!Number.isInteger(id) || id <= 0) {
+          res.status(400).json({ error: 'Invalid technician request ID.' });
+          return;
+        }
+        const { etaMinutes, phone, note } = req.body ?? {};
+        const accepted = await acceptTechnicianRequest({
+          techRequestId: id,
+          technicianProfileId: state.technicianProfile.id,
+          actorUserId: req.dbUser!.id,
+          etaMinutes,
+          phone,
+          note,
+        });
+        res.json({ technicianRequest: accepted });
+      } catch (error) {
+        if (error instanceof HttpAppError) {
+          res.status(error.status).json({ error: error.message });
+          return;
+        }
+        const msg = error instanceof Error ? error.message : 'Failed to accept request';
+        res.status(500).json({ error: msg });
+      }
+    },
+  );
+
+  // Technician: Record per-technician decline (transitions to all_rejected when every eligible tech declines)
+  app.post(
+    '/api/technician/requests/:id/reject',
+    requireAuth,
+    attachDbUser,
+    async (req: AuthRequest, res) => {
+      try {
+        if (req.dbUser!.role !== 'technician') {
+          res.status(403).json({ error: 'Authenticated technician role required.' });
+          return;
+        }
+        const state = await getUserFullState(req.dbUser!.id);
+        if (!state?.technicianProfile) {
+          res.status(403).json({ error: 'Complete your technician profile first.' });
+          return;
+        }
+        const id = Number(req.params.id);
+        if (!Number.isInteger(id) || id <= 0) {
+          res.status(400).json({ error: 'Invalid technician request ID.' });
+          return;
+        }
+        const result = await rejectTechnicianRequest({
+          techRequestId: id,
+          technicianProfileId: state.technicianProfile.id,
+          actorUserId: req.dbUser!.id,
+        });
+        res.json(result);
+      } catch (error) {
+        if (error instanceof HttpAppError) {
+          res.status(error.status).json({ error: error.message });
+          return;
+        }
+        const msg = error instanceof Error ? error.message : 'Failed to reject request';
+        res.status(500).json({ error: msg });
+      }
+    },
+  );
 
   // Vite dev middleware or production static serving
   if (process.env.NODE_ENV === 'production') {

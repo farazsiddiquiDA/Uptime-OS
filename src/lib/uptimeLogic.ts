@@ -417,3 +417,140 @@ export function evaluateGatePassVerification(params: {
   }
   return { ok: true };
 }
+
+export const TECH_IMAGE_MAX_BYTES = 4 * 1024 * 1024;
+export const TECH_ALLOWED_IMAGE_MIMES = ['image/jpeg', 'image/png', 'image/webp'] as const;
+
+export function isRequestEligibleForTechnician(params: {
+  requestStatus: string;
+  expiresAtIso: string;
+  offers: { status: string }[];
+  existingTechRequests?: { status: string }[];
+  nowMs?: number;
+}): { eligible: boolean; hasActiveTechRequest: boolean; isExpiredNoOffers: boolean } {
+  const nowMs = params.nowMs ?? Date.now();
+  const closedNonExpiredStatuses = new Set([
+    'reserved',
+    'fulfilled',
+    'cancelled',
+    'reservation_pending',
+  ]);
+  const hasActiveTechRequest = (params.existingTechRequests ?? []).some(
+    (tr) => tr.status === 'open' || tr.status === 'accepted',
+  );
+  if (closedNonExpiredStatuses.has(params.requestStatus)) {
+    return { eligible: false, hasActiveTechRequest, isExpiredNoOffers: false };
+  }
+
+  const confirmedOfferStatuses = new Set(['active', 'selected', 'reserved']);
+  const hasConfirmedOffer = params.offers.some((o) => confirmedOfferStatuses.has(o.status));
+  const expiresAtMs = new Date(params.expiresAtIso).getTime();
+  const expired =
+    params.requestStatus === 'expired' || (Number.isFinite(expiresAtMs) && expiresAtMs <= nowMs);
+  const isExpiredNoOffers = expired && !hasConfirmedOffer;
+
+  return {
+    eligible: isExpiredNoOffers && !hasActiveTechRequest,
+    hasActiveTechRequest,
+    isExpiredNoOffers,
+  };
+}
+
+export function validateTechnicianImageBase64(params: {
+  mimeType?: string | null;
+  base64Data?: string | null;
+  maxBytes?: number;
+}):
+  | { ok: true; hasImage: false }
+  | { ok: true; hasImage: true; mimeType: string; cleanBase64: string; byteLength: number }
+  | { ok: false; status: 400 | 413; error: string } {
+  const rawMime = (params.mimeType ?? '').trim().toLowerCase();
+  const rawData = (params.base64Data ?? '').trim();
+
+  if (!rawMime && !rawData) {
+    return { ok: true, hasImage: false };
+  }
+  if (!rawMime || !rawData) {
+    return {
+      ok: false,
+      status: 400,
+      error: 'Both image MIME type and Base64 data are required when uploading an image.',
+    };
+  }
+  if (!(TECH_ALLOWED_IMAGE_MIMES as readonly string[]).includes(rawMime)) {
+    return {
+      ok: false,
+      status: 400,
+      error: 'Only JPEG, PNG, and WEBP images are allowed.',
+    };
+  }
+
+  const stripped = rawData.replace(/^data:[^;]+;base64,/i, '').replace(/\s+/g, '');
+  if (!stripped || stripped.length % 4 !== 0 || !/^[A-Za-z0-9+/]+={0,2}$/.test(stripped)) {
+    return {
+      ok: false,
+      status: 400,
+      error: 'Invalid Base64 image data.',
+    };
+  }
+
+  const padding = stripped.endsWith('==') ? 2 : stripped.endsWith('=') ? 1 : 0;
+  const byteLength = Math.floor((stripped.length * 3) / 4) - padding;
+  const limit = params.maxBytes ?? TECH_IMAGE_MAX_BYTES;
+  if (byteLength <= 0) {
+    return { ok: false, status: 400, error: 'Image payload is empty.' };
+  }
+  if (byteLength > limit) {
+    return {
+      ok: false,
+      status: 413,
+      error: `Image exceeds the ${Math.round(limit / (1024 * 1024))} MB size limit.`,
+    };
+  }
+
+  return {
+    ok: true,
+    hasImage: true,
+    mimeType: rawMime,
+    cleanBase64: stripped,
+    byteLength,
+  };
+}
+
+export function validateTechnicianAcceptInput(params: {
+  etaMinutes: unknown;
+  phone?: unknown;
+  note?: unknown;
+}):
+  | { ok: true; etaMinutes: number; phone: string | null; note: string | null }
+  | { ok: false; error: string } {
+  const eta = Number(params.etaMinutes);
+  if (!Number.isInteger(eta) || eta < 1 || eta > 1440) {
+    return { ok: false, error: 'ETA must be a whole number between 1 and 1440 minutes.' };
+  }
+  const phoneStr = typeof params.phone === 'string' ? params.phone.trim() : '';
+  if (phoneStr.length > 30) {
+    return { ok: false, error: 'Phone number must be 30 characters or fewer.' };
+  }
+  const noteStr = typeof params.note === 'string' ? params.note.trim() : '';
+  if (noteStr.length > 500) {
+    return { ok: false, error: 'Arrival note must be 500 characters or fewer.' };
+  }
+  return {
+    ok: true,
+    etaMinutes: eta,
+    phone: phoneStr || null,
+    note: noteStr || null,
+  };
+}
+
+export function shouldTransitionToAllRejected(params: {
+  activeEligibleTechnicianCount: number;
+  rejectionCount: number;
+}): boolean {
+  return (
+    params.activeEligibleTechnicianCount > 0 &&
+    params.rejectionCount >= params.activeEligibleTechnicianCount
+  );
+}
+

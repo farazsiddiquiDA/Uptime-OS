@@ -8,8 +8,13 @@ import {
   evaluateGatePassVerification,
   hashVerificationSecret,
   haversineDistanceKm,
+  isRequestEligibleForTechnician,
   rankAndFilterSuppliers,
+  shouldTransitionToAllRejected,
+  TECH_IMAGE_MAX_BYTES,
   validateOfferSubmission,
+  validateTechnicianAcceptInput,
+  validateTechnicianImageBase64,
   validateVoiceDuration,
 } from './uptimeLogic';
 
@@ -248,3 +253,132 @@ test('QR digital gate pass server verification enforces code, secret, dual agree
   });
   assert.equal(expired.ok, false);
 });
+
+test('isRequestEligibleForTechnician allows only expired requests with zero confirmed offers and no active tech request', () => {
+  const past = new Date(Date.now() - 5 * 60_000).toISOString();
+  const future = new Date(Date.now() + 30 * 60_000).toISOString();
+
+  assert.equal(
+    isRequestEligibleForTechnician({
+      requestStatus: 'searching',
+      expiresAtIso: past,
+      offers: [],
+    }).eligible,
+    true,
+  );
+  assert.equal(
+    isRequestEligibleForTechnician({
+      requestStatus: 'expired',
+      expiresAtIso: past,
+      offers: [],
+      existingTechRequests: [{ status: 'all_rejected' }],
+    }).eligible,
+    true,
+  );
+  assert.equal(
+    isRequestEligibleForTechnician({
+      requestStatus: 'searching',
+      expiresAtIso: future,
+      offers: [],
+    }).eligible,
+    false,
+  );
+  assert.equal(
+    isRequestEligibleForTechnician({
+      requestStatus: 'expired',
+      expiresAtIso: past,
+      offers: [{ status: 'active' }],
+    }).eligible,
+    false,
+  );
+  assert.equal(
+    isRequestEligibleForTechnician({
+      requestStatus: 'expired',
+      expiresAtIso: past,
+      offers: [],
+      existingTechRequests: [{ status: 'open' }],
+    }).eligible,
+    false,
+  );
+  assert.equal(
+    isRequestEligibleForTechnician({
+      requestStatus: 'reserved',
+      expiresAtIso: past,
+      offers: [],
+    }).eligible,
+    false,
+  );
+});
+
+test('validateTechnicianImageBase64 enforces MIME allowlist, valid Base64, and decoded 4 MB limit', () => {
+  assert.deepEqual(validateTechnicianImageBase64({}), { ok: true, hasImage: false });
+
+  const badMime = validateTechnicianImageBase64({
+    mimeType: 'image/svg+xml',
+    base64Data: 'AAAA',
+  });
+  assert.equal(badMime.ok, false);
+  if (!badMime.ok) assert.equal(badMime.status, 400);
+
+  const badBase64 = validateTechnicianImageBase64({
+    mimeType: 'image/png',
+    base64Data: 'not-valid-base64!!!',
+  });
+  assert.equal(badBase64.ok, false);
+  if (!badBase64.ok) assert.equal(badBase64.status, 400);
+
+  const tinyValid = validateTechnicianImageBase64({
+    mimeType: 'image/jpeg',
+    base64Data: 'data:image/jpeg;base64,/9j/4AAQ',
+  });
+  assert.equal(tinyValid.ok, true);
+  if (tinyValid.ok && tinyValid.hasImage) {
+    assert.equal(tinyValid.byteLength, 6);
+  }
+
+  // Exact boundary test with small maxBytes
+  const tooLarge = validateTechnicianImageBase64({
+    mimeType: 'image/png',
+    base64Data: 'AQIDBAU=', // 5 decoded bytes
+    maxBytes: 4,
+  });
+  assert.equal(tooLarge.ok, false);
+  if (!tooLarge.ok) assert.equal(tooLarge.status, 413);
+
+  // Confirm 4 MB constant
+  assert.equal(TECH_IMAGE_MAX_BYTES, 4 * 1024 * 1024);
+});
+
+test('validateTechnicianAcceptInput validates ETA bounds and optional phone/note', () => {
+  assert.equal(validateTechnicianAcceptInput({ etaMinutes: 0 }).ok, false);
+  assert.equal(validateTechnicianAcceptInput({ etaMinutes: 45.5 }).ok, false);
+  assert.equal(validateTechnicianAcceptInput({ etaMinutes: 2000 }).ok, false);
+
+  const ok = validateTechnicianAcceptInput({
+    etaMinutes: 45,
+    phone: ' +91 98220 12345 ',
+    note: ' Carrying bearing puller ',
+  });
+  assert.deepEqual(ok, {
+    ok: true,
+    etaMinutes: 45,
+    phone: '+91 98220 12345',
+    note: 'Carrying bearing puller',
+  });
+});
+
+test('shouldTransitionToAllRejected transitions only when all active eligible technicians declined', () => {
+  assert.equal(
+    shouldTransitionToAllRejected({ activeEligibleTechnicianCount: 0, rejectionCount: 0 }),
+    false,
+  );
+  assert.equal(
+    shouldTransitionToAllRejected({ activeEligibleTechnicianCount: 2, rejectionCount: 1 }),
+    false,
+  );
+  assert.equal(
+    shouldTransitionToAllRejected({ activeEligibleTechnicianCount: 2, rejectionCount: 2 }),
+    true,
+  );
+});
+

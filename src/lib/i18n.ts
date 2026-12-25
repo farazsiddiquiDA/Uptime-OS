@@ -31,6 +31,7 @@ export const EN = {
   'app.exitDemo': 'Exit Demo',
   'app.roleViewBuyer': 'Buyer View',
   'app.roleViewSupplier': 'Supplier View',
+  'app.roleViewTechnician': 'Technician View',
   'app.roleViewAdmin': 'Admin View',
   'app.workspaceRole': '{role} Workspace',
 
@@ -87,6 +88,7 @@ export const EN = {
     'Set up a factory Buyer profile to source emergency spare parts, or a Supplier profile to receive targeted local requests without uploading full inventory.',
   'onboard.roleBuyer': 'Factory Buyer',
   'onboard.roleSupplier': 'Spare-Parts Supplier',
+  'onboard.roleTechnician': 'Repair Technician',
   'onboard.errCategoryRequired': 'Select at least one spare-part category.',
   'onboard.errSaveBuyer': 'Failed to save buyer profile',
   'onboard.errSaveSupplier': 'Failed to save supplier profile',
@@ -421,6 +423,92 @@ export const EN = {
   'admin.createCategory': 'Create Category',
   'admin.auditsTitle': 'Audit Events',
   'admin.actorPrefix': 'Actor:',
+
+  // Landing Demo Technician Card
+  'landing.demoTechTitle': 'Enter Demo as Repair Technician',
+  'landing.demoTechDesc':
+    'View emergency repair requests from expired part searches, accept with ETA, or reject jobs.',
+
+  // Technician Onboarding
+  'onboard.techFullName': 'Full Name / Workshop *',
+  'onboard.techFullNamePh': 'e.g. Mahesh Deshmukh (Deshmukh Industrial Repairs)',
+  'onboard.techSpecialty': 'Repair Specialty *',
+  'onboard.techSpecialtyPh': 'e.g. Hydraulic Seals, Bearings, Motors, Switchgear',
+  'onboard.techCity': 'City *',
+  'onboard.techPhone': 'Contact Phone (Optional)',
+  'onboard.techPhonePh': 'e.g. +91 98220 12345',
+  'onboard.techAvailable': 'Available to accept emergency repair requests',
+  'onboard.techUnverifiedNote':
+    'Note: Selecting Repair Technician does not verify professional credentials. Your profile will be shown to buyers as an Unverified Technician.',
+  'onboard.techSubmit': 'Save Technician Profile & Open Dashboard',
+  'onboard.errSaveTech': 'Failed to save technician profile',
+
+  // Emergency Technician (Shared + Buyer)
+  'tech.unverifiedLabel': 'Unverified Technician',
+  'tech.verifiedLabel': 'Verified Technician',
+  'tech.expiredBannerTitle': 'Search expired with no confirmed offers',
+  'tech.expiredBannerBody':
+    'You can request an emergency repair technician to inspect or repair the existing component, or check IndiaMART below.',
+  'tech.findCta': 'Find Emergency Technician',
+  'tech.modalTitle': 'Request Emergency Technician',
+  'tech.modalSubtitle':
+    'Describe the machine issue so an available repair technician can respond with an ETA.',
+  'tech.linkedRequestPrefix': 'Linked part search:',
+  'tech.descLabel': 'Machine / Problem Description *',
+  'tech.descPh': 'e.g. Hydraulic pump shaft seal leaking on Press #2, oil dripping near coupling...',
+  'tech.locationLabel': 'Factory Location *',
+  'tech.locationPh': 'Plant address, bay, or gate number',
+  'tech.imageLabel': 'Problem Photo (Optional, JPEG/PNG/WEBP, max 4 MB)',
+  'tech.imagePick': 'Upload Photo',
+  'tech.imageRemove': 'Remove',
+  'tech.errImageType': 'Only JPEG, PNG, and WEBP images are allowed.',
+  'tech.errImageSize': 'Image exceeds the 4 MB size limit.',
+  'tech.errRequired': 'Problem description and factory location are required.',
+  'tech.submitRequest': 'Submit Technician Request',
+  'tech.submitting': 'Submitting...',
+  'tech.msgSubmitted': 'Emergency technician request submitted and visible to technicians.',
+  'tech.cardTitle': 'Emergency Technician Request',
+  'tech.waitingBody':
+    'Waiting for an available technician to accept with an estimated arrival time.',
+  'tech.acceptedTitle': 'Technician Accepted Your Request',
+  'tech.allRejectedTitle': 'All available technicians declined this request',
+  'tech.allRejectedBody':
+    'Every active technician has declined right now. You may submit a fresh request with updated details or continue with IndiaMART.',
+  'tech.requestAgainCta': 'Request Technician Again',
+  'tech.etaLabel': 'Estimated Arrival',
+  'tech.etaValue': '{min} min',
+  'tech.phoneLabel': 'Phone',
+  'tech.noteLabel': 'Technician Note',
+  'tech.specialtyLabel': 'Specialty',
+  'tech.locationPrefix': 'Location:',
+  'tech.viewPhoto': 'View attached photo',
+  'tech.hidePhoto': 'Hide photo',
+  'tech.loadingPhoto': 'Loading photo...',
+
+  // Technician Dashboard
+  'tech.tabOpen': 'Open Requests ({count})',
+  'tech.tabAccepted': 'My Accepted Jobs ({count})',
+  'tech.tabRejected': 'Declined ({count})',
+  'tech.emptyOpen': 'No open emergency repair requests right now.',
+  'tech.emptyAccepted': 'You have not accepted any repair jobs yet.',
+  'tech.emptyRejected': 'No declined requests.',
+  'tech.acceptBtn': 'Accept',
+  'tech.rejectBtn': 'Reject',
+  'tech.confirmAcceptBtn': 'Confirm & Share ETA',
+  'tech.acceptEtaLabel': 'Estimated Arrival Time (minutes) *',
+  'tech.acceptEtaPh': 'e.g. 45',
+  'tech.acceptPhoneLabel': 'Phone Number (Optional)',
+  'tech.acceptPhonePh': 'e.g. +91 98220 12345',
+  'tech.acceptNoteLabel': 'Arrival Note (Optional)',
+  'tech.acceptNotePh': 'e.g. Bringing standard seal puller and tools',
+  'tech.errEtaInvalid': 'Enter a whole number between 1 and 1440 minutes.',
+  'tech.msgAccepted': 'Request accepted! Buyer can now see your details and ETA.',
+  'tech.msgRejected': 'Request declined and removed from your open queue.',
+  'tech.msgAllRejected': 'All eligible technicians have declined — buyer has been notified.',
+  'tech.unverifiedBanner':
+    'Your account is currently shown to buyers as an Unverified Technician (self-registered).',
+  'tech.acceptedBadge': 'Accepted by you',
+  'tech.rejectedBadge': 'Declined by you',
 } as const;
 
 export type TranslationKey = keyof typeof EN;
@@ -454,6 +542,7 @@ export const MR: Record<TranslationKey, string> = {
   'app.exitDemo': 'Demo बंद करा',
   'app.roleViewBuyer': 'खरेदीदार (Buyer)',
   'app.roleViewSupplier': 'पुरवठादार (Supplier)',
+  'app.roleViewTechnician': 'तंत्रज्ञ (Technician)',
   'app.roleViewAdmin': 'अ‍ॅडमिन (Admin)',
   'app.workspaceRole': '{role} वर्कस्पेस',
 
@@ -510,6 +599,7 @@ export const MR: Record<TranslationKey, string> = {
     'तातडीचे spare parts मिळवण्यासाठी Factory Buyer प्रोफाईल तयार करा, किंवा संपूर्ण स्टॉक अपलोड न करता स्थानिक ऑर्डर अलर्ट मिळवण्यासाठी Supplier प्रोफाईल निवडा.',
   'onboard.roleBuyer': 'फॅक्टरी खरेदीदार (Buyer)',
   'onboard.roleSupplier': 'Spare-Parts पुरवठादार',
+  'onboard.roleTechnician': 'दुरुस्ती तंत्रज्ञ (Technician)',
   'onboard.errCategoryRequired': 'किमान एक spare-part कॅटेगरी निवडा.',
   'onboard.errSaveBuyer': 'Buyer प्रोफाईल सेव्ह करता आले नाही',
   'onboard.errSaveSupplier': 'Supplier प्रोफाईल सेव्ह करता आले नाही',
@@ -836,6 +926,92 @@ export const MR: Record<TranslationKey, string> = {
   'admin.createCategory': 'कॅटेगरी तयार करा',
   'admin.auditsTitle': 'ऑडिट नोंदी',
   'admin.actorPrefix': 'कर्ता:',
+
+  // Landing Demo Technician Card
+  'landing.demoTechTitle': 'दुरुस्ती तंत्रज्ञ (Technician) म्हणून पहा',
+  'landing.demoTechDesc':
+    'मुदत संपलेल्या पार्ट शोधांमधील तातडीच्या दुरुस्ती विनंत्या पहा, ETA देऊन स्वीकारा किंवा नाकारा.',
+
+  // Technician Onboarding
+  'onboard.techFullName': 'पूर्ण नाव / वर्कशॉप *',
+  'onboard.techFullNamePh': 'उदा. महेश देशमुख (देशमुख इंडस्ट्रियल रिपेअर्स)',
+  'onboard.techSpecialty': 'दुरुस्तीचे काम / Specialty *',
+  'onboard.techSpecialtyPh': 'उदा. Hydraulic Seals, Bearings, Motors, Switchgear',
+  'onboard.techCity': 'शहर *',
+  'onboard.techPhone': 'संपर्क फोन नंबर (ऐच्छिक)',
+  'onboard.techPhonePh': 'उदा. +91 98220 12345',
+  'onboard.techAvailable': 'तातडीच्या दुरुस्ती विनंत्या स्वीकारण्यासाठी उपलब्ध',
+  'onboard.techUnverifiedNote':
+    'टीप: तंत्रज्ञ (Technician) म्हणून नोंदणी केल्याने व्यावसायिक पात्रता आपोआप प्रमाणित होत नाही. खरेदीदारांना तुमचे प्रोफाईल "प्रमाणित नसलेले (Unverified Technician)" म्हणून दिसेल.',
+  'onboard.techSubmit': 'प्रोफाईल सेव्ह करा व डॅशबोर्ड उघडा',
+  'onboard.errSaveTech': 'तंत्रज्ञ प्रोफाईल सेव्ह करता आले नाही',
+
+  // Emergency Technician (Shared + Buyer)
+  'tech.unverifiedLabel': 'प्रमाणित नसलेले तंत्रज्ञ (Unverified)',
+  'tech.verifiedLabel': 'प्रमाणित तंत्रज्ञ (Verified)',
+  'tech.expiredBannerTitle': 'कोणत्याही कन्फर्म ऑफरशिवाय शोधाची मुदत संपली आहे',
+  'tech.expiredBannerBody':
+    'सध्याचा पार्ट दुरुस्त करण्यासाठी तुम्ही तातडीचा तंत्रज्ञ (Emergency Technician) बोलावू शकता किंवा खाली IndiaMART तपासू शकता.',
+  'tech.findCta': 'तातडीचा तंत्रज्ञ शोधा',
+  'tech.modalTitle': 'Emergency Technician विनंती करा',
+  'tech.modalSubtitle':
+    'उपलब्ध तंत्रज्ञाला ETA कळवता यावा यासाठी मशीनमधील अडचण थोडक्यात लिहा.',
+  'tech.linkedRequestPrefix': 'संबंधित पार्ट शोध:',
+  'tech.descLabel': 'मशीन / समस्येचे वर्णन *',
+  'tech.descPh': 'उदा. Press #2 मधील हायड्रॉलिक पंप शाफ्ट सीलमधून तेल गळत आहे...',
+  'tech.locationLabel': 'फॅक्टरी पत्ता / लोकेशन *',
+  'tech.locationPh': 'प्लांटचा पत्ता, बे किंवा गेट क्रमांक',
+  'tech.imageLabel': 'समस्येचा फोटो (ऐच्छिक, JPEG/PNG/WEBP, जास्तीत जास्त 4 MB)',
+  'tech.imagePick': 'फोटो निवडा',
+  'tech.imageRemove': 'काढा',
+  'tech.errImageType': 'फक्त JPEG, PNG आणि WEBP फोटो स्वीकारले जातात.',
+  'tech.errImageSize': 'फोटोची साईझ 4 MB पेक्षा जास्त आहे.',
+  'tech.errRequired': 'समस्येचे वर्णन आणि फॅक्टरी पत्ता आवश्यक आहे.',
+  'tech.submitRequest': 'तंत्रज्ञ विनंती पाठवा',
+  'tech.submitting': 'पाठवत आहे...',
+  'tech.msgSubmitted': 'तातडीची तंत्रज्ञ विनंती पाठवली असून तंत्रज्ञांना दिसत आहे.',
+  'tech.cardTitle': 'Emergency Technician विनंती',
+  'tech.waitingBody':
+    'उपलब्ध तंत्रज्ञाकडून ETA सह मंजुरीची वाट पाहत आहे.',
+  'tech.acceptedTitle': 'तंत्रज्ञाने तुमची विनंती स्वीकारली आहे',
+  'tech.allRejectedTitle': 'सध्या सर्व उपलब्ध तंत्रज्ञांनी ही विनंती नाकारली आहे',
+  'tech.allRejectedBody':
+    'सध्या सर्व सक्रिय तंत्रज्ञांनी नकार दिला आहे. तुम्ही अधिक माहितीसह नवीन विनंती पाठवू शकता किंवा IndiaMART वापरू शकता.',
+  'tech.requestAgainCta': 'पुन्हा तंत्रज्ञ विनंती करा',
+  'tech.etaLabel': 'पोहोचण्याचा अंदाजे वेळ (ETA)',
+  'tech.etaValue': '{min} मि.',
+  'tech.phoneLabel': 'फोन नंबर',
+  'tech.noteLabel': 'तंत्रज्ञाची टीप',
+  'tech.specialtyLabel': 'Specialty',
+  'tech.locationPrefix': 'ठिकाण:',
+  'tech.viewPhoto': 'जोडलेला फोटो पहा',
+  'tech.hidePhoto': 'फोटो लपवा',
+  'tech.loadingPhoto': 'फोटो लोड होत आहे...',
+
+  // Technician Dashboard
+  'tech.tabOpen': 'आलेल्या विनंत्या ({count})',
+  'tech.tabAccepted': 'माझी स्वीकारलेली कामे ({count})',
+  'tech.tabRejected': 'नाकारलेल्या ({count})',
+  'tech.emptyOpen': 'सध्या कोणतीही नवीन तातडीची दुरुस्ती विनंती नाही.',
+  'tech.emptyAccepted': 'तुम्ही अजून कोणतेही दुरुस्तीचे काम स्वीकारलेले नाही.',
+  'tech.emptyRejected': 'नाकारलेल्या विनंत्या नाहीत.',
+  'tech.acceptBtn': 'स्वीकारा (Accept)',
+  'tech.rejectBtn': 'नाकारा (Reject)',
+  'tech.confirmAcceptBtn': 'कन्फर्म करा व ETA पाठवा',
+  'tech.acceptEtaLabel': 'पोहोचण्याचा वेळ — ETA (मिनिटे) *',
+  'tech.acceptEtaPh': 'उदा. 45',
+  'tech.acceptPhoneLabel': 'फोन नंबर (ऐच्छिक)',
+  'tech.acceptPhonePh': 'उदा. +91 98220 12345',
+  'tech.acceptNoteLabel': 'टीप (ऐच्छिक)',
+  'tech.acceptNotePh': 'उदा. सील पुलर आणि टूल्स सोबत आणत आहे',
+  'tech.errEtaInvalid': 'कृपया 1 ते 1440 मिनिटांच्या दरम्यान पूर्ण संख्या टाका.',
+  'tech.msgAccepted': 'विनंती स्वीकारली! खरेदीदाराला आता तुमचे तपशील व ETA दिसतील.',
+  'tech.msgRejected': 'विनंती नाकारली असून तुमच्या यादीतून काढली आहे.',
+  'tech.msgAllRejected': 'सर्व उपलब्ध तंत्रज्ञांनी नकार दिला — खरेदीदाराला सूचित केले आहे.',
+  'tech.unverifiedBanner':
+    'तुमचे खाते सध्या खरेदीदारांना "प्रमाणित नसलेले तंत्रज्ञ (Unverified Technician)" म्हणून दिसत आहे.',
+  'tech.acceptedBadge': 'तुम्ही स्वीकारले',
+  'tech.rejectedBadge': 'तुम्ही नाकारले',
 };
 
 const STATUS_LABELS_MR: Record<string, string> = {
@@ -846,6 +1022,9 @@ const STATUS_LABELS_MR: Record<string, string> = {
   fulfilled: 'पूर्ण झाले',
   cancelled: 'रद्द',
   expired: 'मुदत संपली',
+  open: 'उघडे',
+  accepted: 'स्वीकारले',
+  all_rejected: 'सर्वांनी नाकारले',
   notified: 'सूचित',
   delivered: 'पोहोचले',
   viewed: 'पाहिले',
@@ -866,6 +1045,7 @@ const STATUS_LABELS_MR: Record<string, string> = {
   needs_verification: 'तपासणी आवश्यक',
   buyer: 'खरेदीदार',
   supplier: 'पुरवठादार',
+  technician: 'तंत्रज्ञ',
   admin: 'अ‍ॅडमिन',
 };
 

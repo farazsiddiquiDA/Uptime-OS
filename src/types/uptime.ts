@@ -1,4 +1,4 @@
-export type UserRole = 'buyer' | 'supplier' | 'admin';
+export type UserRole = 'buyer' | 'supplier' | 'technician' | 'admin';
 
 export interface AppUser {
   id: number;
@@ -240,4 +240,50 @@ export interface TransactionItem {
   totalPrice: number;
   status: string;
   completedAt: string;
+}
+
+export interface TechnicianProfile {
+  id: number;
+  userId: number;
+  fullName: string;
+  specialty: string;
+  city: string;
+  phone: string | null;
+  isAvailable: boolean;
+  isVerified: boolean;
+  createdAt?: string;
+}
+
+export type TechnicianRequestStatus = 'open' | 'accepted' | 'all_rejected' | 'cancelled';
+
+export interface TechnicianRequestItem {
+  id: number;
+  requestCode: string;
+  linkedRequestId: number;
+  linkedRequestCode?: string | null;
+  linkedPartName?: string | null;
+  linkedPartNumber?: string | null;
+  buyerId: number;
+  problemDescription: string;
+  factoryLocation: string;
+  hasImage: boolean;
+  demoImageDataUrl?: string | null;
+  status: TechnicianRequestStatus;
+  acceptedTechnicianProfileId: number | null;
+  acceptedTechnician: {
+    id: number;
+    fullName: string;
+    specialty: string;
+    city: string;
+    phone: string | null;
+    isVerified: boolean;
+  } | null;
+  etaMinutes: number | null;
+  technicianPhone: string | null;
+  technicianNote: string | null;
+  acceptedAt: string | null;
+  rejectedByMe?: boolean;
+  rejectionCount?: number;
+  createdAt: string;
+  updatedAt: string;
 }

@@ -6,6 +6,8 @@ import type {
   ConversationItem,
   RequestBundle,
   SupplierProfile,
+  TechnicianProfile,
+  TechnicianRequestItem,
   TransactionItem,
 } from '../types/uptime';
 
@@ -53,14 +55,18 @@ export const SAMPLE_PARCHI_CONTACTOR_URL =
   '/src/assets/images/sample_parchi_contactor_1797601698391.jpg';
 
 export interface DemoSandboxState {
-  activeRole: 'buyer' | 'supplier' | 'admin';
+  activeRole: 'buyer' | 'supplier' | 'technician' | 'admin';
   buyerUser: AppUser;
   supplierUser: AppUser;
+  technicianUser: AppUser;
   adminUser: AppUser;
   buyerProfile: BuyerProfile;
   supplierProfile: SupplierProfile;
+  technicianProfile: TechnicianProfile;
   categories: Category[];
   requests: RequestBundle[];
+  technicianRequests: TechnicianRequestItem[];
+  technicianRejections: { technicianRequestId: number; technicianProfileId: number }[];
   messagesByConv: Record<number, ChatMessageItem[]>;
   transactions: TransactionItem[];
   auditLogs: {
@@ -98,6 +104,15 @@ export function createInitialDemoState(): DemoSandboxState {
     status: 'active',
   };
 
+  const technicianUser: AppUser = {
+    id: 30,
+    uid: 'demo-tech-01',
+    email: 'mahesh.repairs@uptimeos.demo',
+    displayName: 'Mahesh Deshmukh (Demo Technician)',
+    role: 'technician',
+    status: 'active',
+  };
+
   const adminUser: AppUser = {
     id: 1,
     uid: 'demo-admin-01',
@@ -105,6 +120,17 @@ export function createInitialDemoState(): DemoSandboxState {
     displayName: 'Platform Operations (Demo Admin)',
     role: 'admin',
     status: 'active',
+  };
+
+  const technicianProfile: TechnicianProfile = {
+    id: 301,
+    userId: 30,
+    fullName: 'Mahesh Deshmukh (Deshmukh Industrial Repairs)',
+    specialty: 'Hydraulic Seals, Pumps & Shaft Repairs',
+    city: 'Pune',
+    phone: '+91 98220 44112',
+    isAvailable: true,
+    isVerified: false, // Self-registered demo profile — clearly labeled unverified
   };
 
   const buyerProfile: BuyerProfile = {
@@ -405,6 +431,66 @@ export function createInitialDemoState(): DemoSandboxState {
       conversations: [],
       myNotification: null,
     },
+    {
+      request: {
+        id: 503,
+        requestCode: 'REQ-2026-4099',
+        buyerId: 10,
+        categoryId: 4,
+        status: 'expired',
+        entryMode: 'manual',
+        searchRadiusKm: 25,
+        deadlineMinutes: 30,
+        expiresAt: minAgo(18),
+        hourlyDowntimeCost: 42000,
+        estimatedDowntimeHours: 3,
+        buyerLat: 18.6298,
+        buyerLng: 73.7997,
+        buyerLocationLabel: 'Plot J-42, Pimpri-Chinchwad MIDC, Pune',
+        selectedOfferId: null,
+        waveNumber: 2,
+        createdAt: minAgo(48),
+      },
+      category: DEMO_CATEGORIES[3],
+      extractedSpecs: null,
+      approvedSpecs: {
+        partName: 'Hydraulic Pump Mechanical Shaft Seal',
+        manufacturer: 'Burgmann',
+        model: 'MG1-35',
+        partNumber: 'MG1/35-G60',
+        quantity: 1,
+        dimensions: '35mm shaft',
+        material: 'Silicon Carbide / Viton',
+        voltagePower: '',
+        otherSpecs: 'Hydraulic Press #2 main feed pump (sample expired request)',
+        buyerCorrectedFieldsJson: JSON.stringify([]),
+      },
+      hasImage: false,
+      demoImageDataUrl: null,
+      notifications: [
+        {
+          id: 904,
+          requestId: 503,
+          supplierProfileId: 201,
+          supplierName: 'Pimpri Industrial Bearings & Drives',
+          supplierCity: 'Pune',
+          matchScore: 71,
+          distanceKm: 3.4,
+          waveNumber: 1,
+          status: 'declined',
+          notifiedAt: minAgo(48),
+          deliveredAt: minAgo(48),
+          viewedAt: minAgo(44),
+          respondedAt: minAgo(41),
+        },
+      ],
+      responses: [],
+      offers: [],
+      reservations: [],
+      gatePasses: [],
+      conversations: [],
+      myNotification: null,
+    },
   ];
 
   const messagesByConv: Record<number, ChatMessageItem[]> = {
@@ -453,11 +539,15 @@ export function createInitialDemoState(): DemoSandboxState {
     activeRole: 'buyer',
     buyerUser,
     supplierUser,
+    technicianUser,
     adminUser,
     buyerProfile,
     supplierProfile,
+    technicianProfile,
     categories: DEMO_CATEGORIES,
     requests: initialRequests,
+    technicianRequests: [],
+    technicianRejections: [],
     messagesByConv,
     transactions,
     auditLogs: [
@@ -485,10 +575,19 @@ export function createInitialDemoState(): DemoSandboxState {
         entityId: 'TXN-2026-88412',
         createdAt: minAgo(180),
       },
+      {
+        id: 4,
+        actorRole: 'buyer',
+        action: 'REQUEST_EXPIRED_NO_OFFERS',
+        entityType: 'request',
+        entityId: 'REQ-2026-4099',
+        createdAt: minAgo(18),
+      },
     ],
     usersList: [
       buyerUser,
       supplierUser,
+      technicianUser,
       adminUser,
       {
         id: 22,

@@ -7,8 +7,12 @@ import {
   computeSupplierTrustScore,
   evaluateGatePassVerification,
   hashVerificationSecret,
+  isRequestEligibleForTechnician,
   rankAndFilterSuppliers,
+  shouldTransitionToAllRejected,
   validateOfferSubmission,
+  validateTechnicianAcceptInput,
+  validateTechnicianImageBase64,
   validateVoiceDuration,
 } from './lib/uptimeLogic';
 import { createInitialDemoState, type DemoSandboxState } from './lib/demoStore';
@@ -19,6 +23,8 @@ import type {
   ChatMessageItem,
   RequestBundle,
   SupplierProfile,
+  TechnicianProfile,
+  TechnicianRequestItem,
   TransactionItem,
   TrustScore,
 } from './types/uptime';
@@ -26,6 +32,7 @@ import { LandingPage } from './components/LandingPage';
 import { OnboardingView } from './components/OnboardingView';
 import { BuyerDashboard } from './components/BuyerDashboard';
 import { SupplierDashboard } from './components/SupplierDashboard';
+import { TechnicianDashboard } from './components/TechnicianDashboard';
 import { AdminDashboard } from './components/AdminDashboard';
 import { LanguageToggle } from './components/LanguageToggle';
 import { useLanguage } from './lib/i18nContext';
@@ -42,9 +49,16 @@ export default function App() {
   const [dbUser, setDbUser] = useState<AppUser | null>(null);
   const [buyerProfile, setBuyerProfile] = useState<BuyerProfile | null>(null);
   const [supplierProfile, setSupplierProfile] = useState<SupplierProfile | null>(null);
+  const [technicianProfile, setTechnicianProfile] = useState<TechnicianProfile | null>(null);
   const [trustScore, setTrustScore] = useState<TrustScore | null>(null);
   const [buyerRequests, setBuyerRequests] = useState<RequestBundle[]>([]);
+  const [buyerTechRequests, setBuyerTechRequests] = useState<TechnicianRequestItem[]>([]);
   const [supplierRequests, setSupplierRequests] = useState<RequestBundle[]>([]);
+  const [techQueue, setTechQueue] = useState<{
+    open: TechnicianRequestItem[];
+    accepted: TechnicianRequestItem[];
+    rejected: TechnicianRequestItem[];
+  }>({ open: [], accepted: [], rejected: [] });
   const [transactions, setTransactions] = useState<TransactionItem[]>([]);
   const [adminOverview, setAdminOverview] = useState<any | null>(null);
   const [loadingData, setLoadingData] = useState(false);
@@ -93,6 +107,7 @@ export default function App() {
       setDbUser(meData.user);
       setBuyerProfile(meData.buyerProfile);
       setSupplierProfile(meData.supplierProfile);
+      setTechnicianProfile(meData.technicianProfile ?? null);
       setTrustScore(meData.trustScore ?? null);
 
       const txnRes = await authFetch('/api/transactions');
@@ -104,6 +119,16 @@ export default function App() {
       if (meData.user.role === 'admin') {
         const adminRes = await authFetch('/api/admin/overview');
         if (adminRes.ok) setAdminOverview(await adminRes.json());
+      } else if (meData.user.role === 'technician' && meData.technicianProfile) {
+        const tqRes = await authFetch('/api/technician/requests');
+        if (tqRes.ok) {
+          const tqJson = await tqRes.json();
+          setTechQueue({
+            open: tqJson.open ?? [],
+            accepted: tqJson.accepted ?? [],
+            rejected: tqJson.rejected ?? [],
+          });
+        }
       } else if (meData.supplierProfile) {
         const supRes = await authFetch('/api/supplier/requests');
         if (supRes.ok) {
@@ -111,10 +136,17 @@ export default function App() {
           setSupplierRequests(supJson.requests ?? []);
         }
       } else if (meData.buyerProfile) {
-        const reqRes = await authFetch('/api/requests/mine');
+        const [reqRes, techMineRes] = await Promise.all([
+          authFetch('/api/requests/mine'),
+          authFetch('/api/technician-requests/mine'),
+        ]);
         if (reqRes.ok) {
           const reqJson = await reqRes.json();
           setBuyerRequests(reqJson.requests ?? []);
+        }
+        if (techMineRes.ok) {
+          const techJson = await techMineRes.json();
+          setBuyerTechRequests(techJson.technicianRequests ?? []);
         }
       }
     } catch (err) {
@@ -132,6 +164,9 @@ export default function App() {
       setDbUser(null);
       setBuyerProfile(null);
       setSupplierProfile(null);
+      setTechnicianProfile(null);
+      setBuyerTechRequests([]);
+      setTechQueue({ open: [], accepted: [], rejected: [] });
     }
   }, [firebaseUser, loadAuthenticatedWorkspace]);
 
@@ -744,6 +779,190 @@ export default function App() {
         demoStateRef.current = next;
         setDemoState(next);
       },
+      createTechRequest: async (payload: {
+        linkedRequestId: number;
+        problemDescription: string;
+        factoryLocation: string;
+        imageMimeType: string | null;
+        imageDataBase64: string | null;
+      }) => {
+        const current = demoStateRef.current;
+        if (!current) return;
+        const bundle = current.requests.find((b) => b.request.id === payload.linkedRequestId);
+        if (!bundle) throw new Error('Linked spare-part request not found.');
+        const eligibleCheck = isRequestEligibleForTechnician({
+          requestStatus: bundle.request.status,
+          expiresAtIso: bundle.request.expiresAt,
+          offers: bundle.offers.map((o) => ({ status: o.status })),
+          existingTechRequests: current.technicianRequests.filter(
+            (tr) => tr.linkedRequestId === payload.linkedRequestId,
+          ),
+        });
+        if (!eligibleCheck.isExpiredNoOffers) {
+          throw new Error(
+            'Emergency technician can only be requested after a spare-part search expires with no confirmed offers.',
+          );
+        }
+        if (eligibleCheck.hasActiveTechRequest) {
+          throw new Error(
+            'An active emergency technician request already exists for this spare-part search.',
+          );
+        }
+        const imgCheck = validateTechnicianImageBase64({
+          mimeType: payload.imageMimeType,
+          base64Data: payload.imageDataBase64,
+        });
+        if (!imgCheck.ok) throw new Error(imgCheck.error);
+
+        const nowIso = new Date().toISOString();
+        const newId = Math.max(900, ...current.technicianRequests.map((r) => r.id)) + 1;
+        const requestCode = `TECH-2026-${newId}`;
+        const created: TechnicianRequestItem = {
+          id: newId,
+          requestCode,
+          linkedRequestId: bundle.request.id,
+          linkedRequestCode: bundle.request.requestCode,
+          linkedPartName: bundle.approvedSpecs?.partName ?? null,
+          linkedPartNumber: bundle.approvedSpecs?.partNumber ?? null,
+          buyerId: current.buyerUser.id,
+          problemDescription: payload.problemDescription.trim(),
+          factoryLocation: payload.factoryLocation.trim(),
+          hasImage: imgCheck.hasImage,
+          demoImageDataUrl: imgCheck.hasImage
+            ? `data:${imgCheck.mimeType};base64,${imgCheck.cleanBase64}`
+            : null,
+          status: 'open',
+          acceptedTechnicianProfileId: null,
+          acceptedTechnician: null,
+          etaMinutes: null,
+          technicianPhone: null,
+          technicianNote: null,
+          acceptedAt: null,
+          createdAt: nowIso,
+          updatedAt: nowIso,
+          rejectedByMe: false,
+        };
+        const next: DemoSandboxState = {
+          ...current,
+          technicianRequests: [created, ...current.technicianRequests],
+          auditLogs: [
+            {
+              id: Date.now(),
+              actorRole: 'buyer',
+              action: 'TECH_REQUEST_CREATED',
+              entityType: 'technician_request',
+              entityId: requestCode,
+              createdAt: nowIso,
+            },
+            ...current.auditLogs,
+          ],
+        };
+        demoStateRef.current = next;
+        setDemoState(next);
+      },
+      acceptTechRequest: async (
+        techRequestId: number,
+        payload: { etaMinutes: number; phone: string | null; note: string | null },
+      ) => {
+        const current = demoStateRef.current;
+        if (!current) return;
+        const valid = validateTechnicianAcceptInput(payload);
+        if (!valid.ok) throw new Error(valid.error);
+        const target = current.technicianRequests.find((r) => r.id === techRequestId);
+        if (!target) throw new Error('Technician request not found.');
+        if (target.status !== 'open') {
+          throw new Error('This technician request is no longer open.');
+        }
+        const nowIso = new Date().toISOString();
+        const next: DemoSandboxState = {
+          ...current,
+          technicianRequests: current.technicianRequests.map((r) =>
+            r.id === techRequestId
+              ? {
+                  ...r,
+                  status: 'accepted',
+                  acceptedTechnicianProfileId: current.technicianProfile.id,
+                  acceptedTechnician: { ...current.technicianProfile },
+                  etaMinutes: valid.etaMinutes,
+                  technicianPhone: valid.phone,
+                  technicianNote: valid.note,
+                  acceptedAt: nowIso,
+                  updatedAt: nowIso,
+                }
+              : r,
+          ),
+          auditLogs: [
+            {
+              id: Date.now(),
+              actorRole: 'technician',
+              action: 'TECH_REQUEST_ACCEPTED',
+              entityType: 'technician_request',
+              entityId: target.requestCode,
+              createdAt: nowIso,
+            },
+            ...current.auditLogs,
+          ],
+        };
+        demoStateRef.current = next;
+        setDemoState(next);
+      },
+      rejectTechRequest: async (techRequestId: number) => {
+        const current = demoStateRef.current;
+        if (!current) return;
+        const target = current.technicianRequests.find((r) => r.id === techRequestId);
+        if (!target) throw new Error('Technician request not found.');
+        if (target.status !== 'open') {
+          throw new Error('This technician request is no longer open.');
+        }
+        const alreadyRejected = current.technicianRejections.some(
+          (rej) =>
+            rej.technicianRequestId === techRequestId &&
+            rej.technicianProfileId === current.technicianProfile.id,
+        );
+        const nextRejections = alreadyRejected
+          ? current.technicianRejections
+          : [
+              ...current.technicianRejections,
+              { technicianRequestId: techRequestId, technicianProfileId: current.technicianProfile.id },
+            ];
+        const rejectionCount = nextRejections.filter(
+          (rej) => rej.technicianRequestId === techRequestId,
+        ).length;
+        const allRejected = shouldTransitionToAllRejected({
+          activeEligibleTechnicianCount: current.technicianProfile.isAvailable ? 1 : 0,
+          rejectionCount,
+        });
+        const nowIso = new Date().toISOString();
+        const next: DemoSandboxState = {
+          ...current,
+          technicianRejections: nextRejections,
+          technicianRequests: current.technicianRequests.map((r) =>
+            r.id === techRequestId
+              ? {
+                  ...r,
+                  status: allRejected ? 'all_rejected' : r.status,
+                  updatedAt: nowIso,
+                }
+              : r,
+          ),
+          auditLogs: [
+            {
+              id: Date.now(),
+              actorRole: 'technician',
+              action: allRejected ? 'TECH_REQUEST_ALL_REJECTED' : 'TECH_REQUEST_REJECTED',
+              entityType: 'technician_request',
+              entityId: target.requestCode,
+              createdAt: nowIso,
+            },
+            ...current.auditLogs,
+          ],
+        };
+        demoStateRef.current = next;
+        setDemoState(next);
+      },
+      fetchDemoTechImage: async (techRequestId: number) =>
+        demoStateRef.current?.technicianRequests.find((r) => r.id === techRequestId)
+          ?.demoImageDataUrl ?? null,
     };
 
     const supplierInbox = demoState.requests.filter((b) =>
@@ -784,14 +1003,14 @@ export default function App() {
             </span>
 
             <div className="order-3 flex w-full items-center justify-between gap-1 rounded-lg bg-slate-100 p-1 sm:order-none sm:w-auto sm:justify-start">
-              {(['buyer', 'supplier', 'admin'] as const).map((r) => (
+              {(['buyer', 'supplier', 'technician', 'admin'] as const).map((r) => (
                 <button
                   key={r}
                   type="button"
                   onClick={() =>
                     setDemoState((prev) => (prev ? { ...prev, activeRole: r } : prev))
                   }
-                  className={`flex-1 rounded-md px-2.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 sm:flex-none sm:px-3 ${
+                  className={`flex-1 rounded-md px-2 py-1.5 text-[11px] font-semibold transition-colors whitespace-nowrap shrink-0 sm:flex-none sm:px-3 sm:text-xs ${
                     activeRole === r
                       ? 'bg-white text-slate-900 shadow-sm'
                       : 'text-slate-600 hover:text-slate-900'
@@ -803,6 +1022,8 @@ export default function App() {
                       ? t('app.roleViewBuyer')
                       : r === 'supplier'
                       ? t('app.roleViewSupplier')
+                      : r === 'technician'
+                      ? t('app.roleViewTechnician')
                       : t('app.roleViewAdmin')}
                   </span>
                 </button>
@@ -816,6 +1037,8 @@ export default function App() {
                   ? demoState.buyerProfile.companyName
                   : activeRole === 'supplier'
                   ? demoState.supplierProfile.businessName
+                  : activeRole === 'technician'
+                  ? demoState.technicianProfile.fullName
                   : demoState.adminUser.displayName}
               </span>
             </div>
@@ -848,6 +1071,9 @@ export default function App() {
               onFetchRequestImage={async (rid) =>
                 demoState.requests.find((r) => r.request.id === rid)?.demoImageDataUrl ?? null
               }
+              technicianRequests={demoState.technicianRequests}
+              onCreateTechRequest={demoHandlers.createTechRequest}
+              onFetchTechImage={demoHandlers.fetchDemoTechImage}
             />
           ) : activeRole === 'supplier' ? (
             <SupplierDashboard
@@ -878,6 +1104,35 @@ export default function App() {
               onFetchRequestImage={async (rid) =>
                 demoState.requests.find((r) => r.request.id === rid)?.demoImageDataUrl ?? null
               }
+            />
+          ) : activeRole === 'technician' ? (
+            <TechnicianDashboard
+              profile={demoState.technicianProfile}
+              openRequests={demoState.technicianRequests.filter(
+                (r) =>
+                  r.status === 'open' &&
+                  !demoState.technicianRejections.some(
+                    (rej) =>
+                      rej.technicianRequestId === r.id &&
+                      rej.technicianProfileId === demoState.technicianProfile.id,
+                  ),
+              )}
+              acceptedRequests={demoState.technicianRequests.filter(
+                (r) =>
+                  r.status === 'accepted' &&
+                  r.acceptedTechnicianProfileId === demoState.technicianProfile.id,
+              )}
+              rejectedRequests={demoState.technicianRequests.filter((r) =>
+                demoState.technicianRejections.some(
+                  (rej) =>
+                    rej.technicianRequestId === r.id &&
+                    rej.technicianProfileId === demoState.technicianProfile.id,
+                ),
+              )}
+              isDemoMode={true}
+              onAcceptRequest={demoHandlers.acceptTechRequest}
+              onRejectRequest={demoHandlers.rejectTechRequest}
+              onFetchTechImage={demoHandlers.fetchDemoTechImage}
             />
           ) : (
             <AdminDashboard
@@ -1041,7 +1296,7 @@ export default function App() {
               await loadAuthenticatedWorkspace();
             }}
           />
-        ) : !buyerProfile && !supplierProfile ? (
+        ) : !buyerProfile && !supplierProfile && !technicianProfile ? (
           <OnboardingView
             userEmail={dbUser.email}
             userDisplayName={dbUser.displayName}
@@ -1067,6 +1322,54 @@ export default function App() {
                 throw new Error(err.error || 'Failed to save supplier profile');
               }
               await loadAuthenticatedWorkspace();
+            }}
+            onSaveTechnician={async (data) => {
+              const res = await authFetch('/api/profiles/technician', {
+                method: 'POST',
+                body: JSON.stringify(data),
+              });
+              if (!res.ok) {
+                const err = await res.json().catch(() => ({}));
+                throw new Error(err.error || 'Failed to save technician profile');
+              }
+              await loadAuthenticatedWorkspace();
+            }}
+          />
+        ) : technicianProfile && dbUser.role === 'technician' ? (
+          <TechnicianDashboard
+            profile={technicianProfile}
+            openRequests={techQueue.open}
+            acceptedRequests={techQueue.accepted}
+            rejectedRequests={techQueue.rejected}
+            isDemoMode={false}
+            onAcceptRequest={async (id, payload) => {
+              const res = await authFetch(`/api/technician/requests/${id}/accept`, {
+                method: 'POST',
+                body: JSON.stringify(payload),
+              });
+              if (!res.ok) {
+                const err = await res.json().catch(() => ({}));
+                throw new Error(err.error || 'Failed to accept request');
+              }
+              await loadAuthenticatedWorkspace();
+            }}
+            onRejectRequest={async (id) => {
+              const res = await authFetch(`/api/technician/requests/${id}/reject`, {
+                method: 'POST',
+              });
+              if (!res.ok) {
+                const err = await res.json().catch(() => ({}));
+                throw new Error(err.error || 'Failed to reject request');
+              }
+              await loadAuthenticatedWorkspace();
+            }}
+            onFetchTechImage={async (id) => {
+              const res = await authFetch(`/api/technician-requests/${id}/image`);
+              if (!res.ok) return null;
+              const data = await res.json();
+              return data.mimeType && data.base64Data
+                ? `data:${data.mimeType};base64,${data.base64Data}`
+                : null;
             }}
           />
         ) : supplierProfile ? (
@@ -1258,6 +1561,26 @@ export default function App() {
               const data = await res.json();
               return data.image
                 ? `data:${data.image.mimeType};base64,${data.image.imageDataBase64}`
+                : null;
+            }}
+            technicianRequests={buyerTechRequests}
+            onCreateTechRequest={async (payload) => {
+              const res = await authFetch('/api/technician-requests', {
+                method: 'POST',
+                body: JSON.stringify(payload),
+              });
+              if (!res.ok) {
+                const err = await res.json().catch(() => ({}));
+                throw new Error(err.error || 'Failed to create emergency technician request');
+              }
+              await loadAuthenticatedWorkspace();
+            }}
+            onFetchTechImage={async (id) => {
+              const res = await authFetch(`/api/technician-requests/${id}/image`);
+              if (!res.ok) return null;
+              const data = await res.json();
+              return data.mimeType && data.base64Data
+                ? `data:${data.mimeType};base64,${data.base64Data}`
                 : null;
             }}
           />
